@@ -1,0 +1,22 @@
+/* Mover tarjetas: mantener apretado y arrastrar */
+#lista .item.movible{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;transition:transform .18s ease,background .2s,box-shadow .2s}
+#lista .item.movible .item-s,#lista .item.movible .item-t{-webkit-user-select:none;user-select:none}
+#lista .item.presionando{transform:scale(.985);background:rgba(124,92,255,.06);transition:transform .38s ease,background .38s}
+#lista .item.arrastrando{z-index:5;transform:scale(1.02);background:rgba(24,20,44,.96);box-shadow:0 0 0 1px var(--acento,var(--cian)),0 10px 30px rgba(0,0,0,.55),0 0 18px rgba(45,226,196,.25);border-radius:6px;cursor:grabbing;transition:none}
+#lista .item.soltada{animation:orden-suelta .4s ease-out}
+@keyframes orden-suelta{0%{box-shadow:0 0 0 1px var(--cian),0 0 18px rgba(45,226,196,.35)}100%{box-shadow:none}}
+body.ordenando,body.ordenando *{cursor:grabbing!important;-webkit-user-select:none!important;user-select:none!important}
+body.ordenando #lista .item.movible:not(.arrastrando){opacity:.85}
+
+/* Confirmar antes de descartar */
+.conf-capa{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(5,4,12,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:conf-entra .16s ease-out}
+.conf-capa.sale{opacity:0;transition:opacity .15s}
+.conf-caja{width:min(420px,100%);border:1px solid var(--line2);background:rgba(24,20,44,.97);padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 0 1px rgba(255,95,126,.25),0 20px 60px rgba(0,0,0,.6);animation:conf-sube .2s cubic-bezier(.3,1.4,.5,1)}
+.conf-caja h3{margin:0;font-size:18px;color:var(--fg)}
+.conf-texto{margin:0;font-size:16px;font-weight:600;color:var(--fg);line-height:1.4;word-break:break-word}
+.conf-nota{margin:0;font-size:13px;color:var(--mut)}
+.conf-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+.conf-btns button{min-height:42px;padding:0 16px}
+.conf-si{background:var(--rojo)!important;border-color:var(--rojo)!important;color:#08070f!important}
+@keyframes conf-entra{from{opacity:0}to{opacity:1}}
+@keyframes conf-sube{from{transform:translateY(12px) scale(.97);opacity:0}to{transform:none;opacity:1}}

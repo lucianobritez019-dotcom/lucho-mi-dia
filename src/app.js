@@ -31,6 +31,7 @@
   };
 
   let datos = null;
+  let ordenMan = {}; // orden manual de las tarjetas (clave -> posición), igual en todos los dispositivos
   let hechos = new Set();
   let fecha = hoyPY();
   let actualizado = null;
@@ -124,12 +125,37 @@
     return error;
   });
 
+  // Confirmación antes de descartar (ventanita propia, con el estilo de la app)
+  const confirmar = (texto) => new Promise((listo) => {
+    const capa = el('div', 'conf-capa');
+    const caja = el('div', 'conf-caja');
+    caja.setAttribute('role', 'dialog');
+    caja.setAttribute('aria-modal', 'true');
+    const no = el('button', 'btn-s conf-no', 'Cancelar');
+    const si = el('button', 'btn-p conf-si', 'Sí, descartar');
+    no.type = si.type = 'button';
+    const botones = el('div', 'conf-btns');
+    botones.append(no, si);
+    caja.append(el('h3', null, '¿Seguro que querés descartar esto?'), el('p', 'conf-texto', '«' + (texto || '').trim() + '»'),
+      el('p', 'conf-nota', 'No se va a mostrar más como pendiente. Queda en el historial como descartado.'), botones);
+    capa.append(caja);
+    const cerrar = (v) => { document.removeEventListener('keydown', tecla, true); capa.classList.add('sale'); setTimeout(() => capa.remove(), 160); listo(v); };
+    const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(false); } };
+    no.onclick = () => cerrar(false);
+    si.onclick = () => cerrar(true);
+    capa.addEventListener('click', (e) => { if (e.target === capa) cerrar(false); });
+    document.addEventListener('keydown', tecla, true);
+    document.body.append(capa);
+    no.focus();
+  });
+
   // Descartar: no se hizo y ya no se va a hacer (queda en el historial como descartada)
   const quitar = (r, txt) => {
     const b = el('button', 'quitar', txt || 'Descartar');
     b.type = 'button';
     b.title = 'No lo hice y ya no lo voy a hacer (queda en el historial)';
     b.onclick = async () => {
+      if (!(await confirmar(r.texto))) return;
       b.disabled = true;
       const {error} = await sb.rpc('mi_dia_nota_descartar', {p_id: r.id});
       if (error) { b.disabled = false; alertar('No se pudo descartar: ' + error.message); return; }
@@ -179,7 +205,7 @@
     (n.recordatorios || []).forEach((r) => {
       const atras = !r.dias && r.fecha && r.fecha < fecha && !r.cerrada;
       const grupo = atras ? 0 : !r.hora || r.hora <= ya ? 1 : 2;
-      out.push({tipo: 'rec', ambito: r.ambito, imp: !!r.importante, hecho: recHecho(r), grupo, orden: (r.hora || '00:00') + r.id, texto: r.texto + ' ' + (r.detalle || ''),
+      out.push({tipo: 'rec', clave: 'nota:' + r.id, ambito: r.ambito, imp: !!r.importante, hecho: recHecho(r), grupo, orden: (r.hora || '00:00') + r.id, texto: r.texto + ' ' + (r.detalle || ''),
         crear: () => {
           const extra = r.dias ? '🔁 ' + textoDias(r.dias) : atras ? el('span', 'meta-x mal', 'Era para el ' + diaSemana(r.fecha) + ' ' + diaMes(r.fecha)) : null;
           const it = item(r.texto, [etiqueta('rec', r.ambito, extra, r.importante, r.limite), r.detalle], r.dias || r.cerrada ? null : quitar(r));
@@ -190,7 +216,7 @@
         }});
     });
     (d.facturas || []).forEach((f) => {
-      out.push({tipo: 'fac', ambito: 'bes', imp: !!f.a_mano, hecho: hechos.has(facClave(f)), grupo: f.a_mano ? 1 : 3, orden: '1' + (f.pedida || ''), texto: (f.factura || '') + ' ' + (f.cliente || '') + ' ' + (f.chofer || ''),
+      out.push({tipo: 'fac', clave: facClave(f), ambito: 'bes', imp: !!f.a_mano, hecho: hechos.has(facClave(f)), grupo: f.a_mano ? 1 : 3, orden: '1' + (f.pedida || ''), texto: (f.factura || '') + ' ' + (f.cliente || '') + ' ' + (f.chofer || ''),
         crear: () => {
           const sub = [etiqueta('fac', 'bes', 'R' + (f.reparto || '—') + ' · ' + (f.chofer || '') + ' · pedida ' + hora(f.pedida)), f.cliente || 'Sin cliente'];
           if (f.a_mano) sub.push(el('span', 'item-s mal', 'Anulada en Bes Entregas pero no en Infinita: anular a mano'));
@@ -205,7 +231,7 @@
     const ESTADO_DEU = {pendiente: 'Se reintenta sola a las 18:00', rechazada: 'Rechazada', sin_confirmar: 'Sin confirmar'};
     (d.deudas_errores || []).forEach((e) => {
       const clave = 'deu:' + e.clave;
-      out.push({tipo: 'deu', ambito: 'bes', imp: !!e.a_mano, hecho: hechos.has(clave), grupo: e.a_mano ? 1 : 3, orden: '1' + (e.creado_at || ''), texto: [e.deudor, e.motivo, e.cargado_por, e.error, 'R' + e.reparto].join(' '),
+      out.push({tipo: 'deu', clave, ambito: 'bes', imp: !!e.a_mano, hecho: hechos.has(clave), grupo: e.a_mano ? 1 : 3, orden: '1' + (e.creado_at || ''), texto: [e.deudor, e.motivo, e.cargado_por, e.error, 'R' + e.reparto].join(' '),
         crear: () => {
           const sub = [etiqueta('deu', 'bes', 'R' + (e.reparto || '—') + (e.fecha ? ' · ' + diaMes(e.fecha) : '') + (e.deudor ? ' · a cargo de ' + e.deudor : '') + (e.cargado_por ? ' · cargó ' + e.cargado_por : ''), e.a_mano)];
           if (e.motivo) sub.push(e.motivo);
@@ -217,7 +243,7 @@
         }});
     });
     [['personal', g.mails_personal], ['bes', g.mails_bes]].forEach(([amb, lista]) => (lista || []).filter((m) => m.accion).forEach((m) => {
-      out.push({tipo: 'mail', ambito: amb, hecho: hechos.has(mailClave(m)), grupo: 3, orden: '0' + (m.hora || ''), texto: (m.asunto || '') + ' ' + (m.de || '') + ' ' + (m.resumen || ''),
+      out.push({tipo: 'mail', clave: mailClave(m), ambito: amb, hecho: hechos.has(mailClave(m)), grupo: 3, orden: '0' + (m.hora || ''), texto: (m.asunto || '') + ' ' + (m.de || '') + ' ' + (m.resumen || ''),
         crear: () => {
           const it = item(m.asunto || '(sin asunto)', [etiqueta('mail', amb, (m.de || '') + (m.hora ? ' · ' + m.hora : '')), m.resumen], null, m.url);
           marcable(mailClave(m), it);
@@ -225,7 +251,7 @@
         }});
     }));
     (n.pendientes || []).forEach((p) => {
-      out.push({tipo: 'pen', ambito: p.ambito, imp: !!p.importante, hecho: !!p.cerrada, grupo: 3, orden: '2' + (p.creada || ''), texto: p.texto + ' ' + (p.detalle || ''),
+      out.push({tipo: 'pen', clave: 'nota:' + p.id, ambito: p.ambito, imp: !!p.importante, hecho: !!p.cerrada, grupo: 3, orden: '2' + (p.creada || ''), texto: p.texto + ' ' + (p.detalle || ''),
         crear: () => {
           const it = item(p.texto, [etiqueta('pen', p.ambito, null, p.importante, p.limite), 'Anotado el ' + diaMes(new Intl.DateTimeFormat('en-CA', {timeZone: ZONA}).format(new Date(p.creada))), p.detalle], p.cerrada ? null : quitar(p));
           cerrable(p, it);
@@ -240,7 +266,7 @@
     const d = datos || {};
     const n = d.notas || {};
     const g = gdatos() || {};
-    const ideas = (n.ideas || []).map((p) => ({tipo: 'idea', ambito: p.ambito, hecho: !!p.cerrada, texto: p.texto + ' ' + (p.detalle || ''),
+    const ideas = (n.ideas || []).map((p) => ({tipo: 'idea', clave: 'nota:' + p.id, ambito: p.ambito, hecho: !!p.cerrada, texto: p.texto + ' ' + (p.detalle || ''),
       crear: () => { const it = item(p.texto, [etiqueta('idea', p.ambito, 'Anotada el ' + diaMes(new Intl.DateTimeFormat('en-CA', {timeZone: ZONA}).format(new Date(p.creada)))), p.detalle], p.cerrada ? null : quitar(p)); cerrable(p, it); return it; }}));
     const pro = [
       ...(n.proximos || []).map((r) => ({tipo: 'pro', ambito: r.ambito, texto: r.texto, orden: r.fecha + (r.hora || ''),
@@ -299,6 +325,18 @@
     ['hist', 'Historial', '◷'],
   ];
   const coincide = (x) => !busca || x.texto.toLowerCase().includes(busca);
+  // Orden manual: lo que nunca moviste va arriba (así lo nuevo se ve); lo que acomodaste, en tu orden
+  const cmpMan = (a, b) => {
+    const pa = ordenMan[a.clave], pb = ordenMan[b.clave];
+    const ta = pa != null, tb = pb != null;
+    if (ta !== tb) return ta ? 1 : -1;
+    return ta ? pa - pb : 0;
+  };
+  const movible = (x, grupo) => {
+    const it = x.crear();
+    if (x.clave) { it.dataset.clave = x.clave; it.dataset.grupo = grupo; it.classList.add('movible'); }
+    return it;
+  };
   const conAmbito = (lista) => lista.filter((x) => ambOk(x.ambito));
 
   const dibujarVistas = (ent, otr) => {
@@ -347,10 +385,11 @@
       const lista = conAmbito(vista === 'idea' ? otr.ideas : otr.pro).filter(coincide);
       if (!lista.length) return vacioListo(busca ? 'Nada coincide con "' + busca + '".' : vista === 'idea' ? 'Ninguna idea anotada todavía.' : 'No hay nada programado para los próximos días.');
       const abiertos = lista.filter((x) => !x.hecho), cerrados = lista.filter((x) => x.hecho);
-      return box.replaceChildren(...abiertos.map((x) => x.crear()), ...(cerrados.length ? [el('p', 'sep-hechas', '✓ Hecho hoy · ' + cerrados.length), ...cerrados.map((x) => x.crear())] : []));
+      if (vista === 'idea') abiertos.sort(cmpMan);
+      return box.replaceChildren(...abiertos.map((x) => (vista === 'idea' ? movible(x, 'idea') : x.crear())), ...(cerrados.length ? [el('p', 'sep-hechas', '✓ Hecho hoy · ' + cerrados.length), ...cerrados.map((x) => x.crear())] : []));
     }
     const lista = conAmbito(ent).filter((x) => (vista === 'hoy' || x.tipo === vista) && coincide(x));
-    const abiertos = lista.filter((x) => !x.hecho).sort((a, b) => a.grupo - b.grupo || (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || (a.orden < b.orden ? -1 : 1));
+    const abiertos = lista.filter((x) => !x.hecho).sort((a, b) => a.grupo - b.grupo || cmpMan(a, b) || (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || (a.orden < b.orden ? -1 : 1));
     const hechas = lista.filter((x) => x.hecho);
     const nodos = [];
     GRUPOS.forEach(([titulo, cls], i) => {
@@ -358,7 +397,7 @@
       if (!grupo.length) return;
       const cab = el('p', 'grupo ' + cls);
       cab.append(el('span', null, titulo), el('b', null, String(grupo.length)));
-      nodos.push(cab, ...grupo.map((x) => x.crear()));
+      nodos.push(cab, ...grupo.map((x) => movible(x, 'g' + i)));
     });
     if (!abiertos.length) {
       const g = gdatos();
@@ -455,7 +494,9 @@
     completoAntes = completo;
   };
 
+  let redibujarLuego = false;
   const dibujar = () => {
+    if (arrastre && arrastre.activo) { redibujarLuego = true; return; }
     const g = gdatos();
     $('fecha-larga').textContent = new Intl.DateTimeFormat('es', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'}).format(new Date(fecha + 'T12:00:00Z'));
     const h = Number(new Intl.DateTimeFormat('en-GB', {timeZone: ZONA, hour: '2-digit', hour12: false}).format(new Date()));
@@ -474,7 +515,8 @@
 
   const cargar = async () => {
     fecha = hoyPY();
-    const {data, error} = await sb.rpc('mi_dia_hoy', {p_fecha: fecha});
+    const [{data, error}, orden] = await Promise.all([sb.rpc('mi_dia_hoy', {p_fecha: fecha}), sb.rpc('mi_dia_orden_leer')]);
+    if (!orden.error && orden.data) ordenMan = orden.data;
     if (error) {
       if (/sin_acceso/.test(error.message || '')) return mostrar('sinacceso');
       alertar('No se pudo cargar: ' + error.message);
@@ -485,6 +527,111 @@
     actualizado = new Date();
     dibujar();
   };
+
+  // ---- Mover tarjetas: mantener apretado y arrastrar (celu, tablet y compu) ----
+  const ESPERA = 380; // ms apretado antes de poder mover
+  let arrastre = null;
+  let ultimoToque = 0;
+  const listaEl = $('lista');
+  const hermanos = (it) => [...listaEl.querySelectorAll('.item.movible')].filter((e) => e.dataset.grupo === it.dataset.grupo);
+  const empezar = (ev, x, y) => {
+    const it = ev.target.closest && ev.target.closest('.item.movible');
+    if (!it || !listaEl.contains(it) || arrastre) return;
+    if (ev.target.closest('input,button,a,label,summary,select,textarea,.adj-tira')) return;
+    if (hermanos(it).length < 2) return;
+    it.classList.add('presionando');
+    arrastre = {it, x, y, activo: false, timer: setTimeout(activar, ESPERA)};
+  };
+  function activar() {
+    if (!arrastre) return;
+    const it = arrastre.it;
+    arrastre.activo = true;
+    arrastre.antes = hermanos(it).map((e) => e.dataset.clave).join('|');
+    it.classList.remove('presionando');
+    it.classList.add('arrastrando');
+    document.body.classList.add('ordenando');
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* sin vibración */ }
+    try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) { /* nada */ }
+    bucle();
+  }
+  // Animación suave de las demás tarjetas cuando se corren
+  const correr = (nodos, cambio) => {
+    const antes = new Map(nodos.map((n) => [n, n.getBoundingClientRect().top]));
+    cambio();
+    nodos.forEach((n) => {
+      if (n === arrastre.it) return;
+      const d = antes.get(n) - n.getBoundingClientRect().top;
+      if (!d) return;
+      n.style.transition = 'none';
+      n.style.transform = 'translateY(' + d + 'px)';
+      requestAnimationFrame(() => { n.style.transition = 'transform .18s ease'; n.style.transform = ''; });
+    });
+  };
+  const reubicar = () => {
+    const it = arrastre.it, y = arrastre.y;
+    const todos = hermanos(it);
+    const otros = todos.filter((e) => e !== it);
+    let destino = null;
+    for (const h of otros) { const r = h.getBoundingClientRect(); if (y < r.top + r.height / 2) { destino = h; break; } }
+    if (destino) { if (it.nextElementSibling !== destino) correr(todos, () => destino.before(it)); }
+    else { const ult = otros[otros.length - 1]; if (ult && ult.nextElementSibling !== it) correr(todos, () => ult.after(it)); }
+  };
+  // Si llevás la tarjeta cerca del borde de la pantalla, la lista se desplaza sola
+  function bucle() {
+    if (!arrastre || !arrastre.activo) return;
+    const y = arrastre.y, borde = 80, h = window.innerHeight;
+    const v = y < borde ? -Math.ceil((borde - y) / 6) : y > h - borde ? Math.ceil((y - (h - borde)) / 6) : 0;
+    if (v) { window.scrollBy(0, v); reubicar(); }
+    requestAnimationFrame(bucle);
+  }
+  const mover = (ev, x, y) => {
+    if (!arrastre) return;
+    if (!arrastre.activo) { if (Math.hypot(x - arrastre.x, y - arrastre.y) > 10) terminar(false); return; }
+    if (ev.type === 'touchmove' && !ev.cancelable) { terminar(false); return; }
+    ev.preventDefault();
+    arrastre.y = y;
+    reubicar();
+  };
+  const terminar = (guardar) => {
+    if (!arrastre) return;
+    const a = arrastre;
+    clearTimeout(a.timer);
+    arrastre = null;
+    a.it.classList.remove('presionando', 'arrastrando');
+    document.body.classList.remove('ordenando');
+    if (a.activo) {
+      a.it.classList.add('soltada');
+      setTimeout(() => a.it.classList.remove('soltada'), 400);
+      const claves = hermanos(a.it).map((e) => e.dataset.clave);
+      if (guardar && claves.join('|') !== a.antes) guardarOrden(claves);
+      // que el clic de soltar no abra ni marque nada
+      const frenarClic = (e) => { e.stopPropagation(); e.preventDefault(); };
+      document.addEventListener('click', frenarClic, true);
+      setTimeout(() => document.removeEventListener('click', frenarClic, true), 50);
+    }
+    if (redibujarLuego || (a.activo && !guardar)) { redibujarLuego = false; setTimeout(dibujar, 0); }
+  };
+  const guardarOrden = async (claves) => {
+    const usadas = claves.map((c) => ordenMan[c]).filter((v) => v != null).sort((a, b) => a - b);
+    const distintas = new Set(usadas).size === usadas.length;
+    const pos = usadas.length === claves.length && distintas ? usadas : claves.map((_, i) => (usadas.length ? usadas[0] : 1000) + i);
+    const items = claves.map((c, i) => ({clave: c, pos: pos[i]}));
+    items.forEach((x) => { ordenMan[x.clave] = x.pos; });
+    const {error} = await sb.rpc('mi_dia_orden_guardar', {p_items: items});
+    if (error) alertar('No se pudo guardar el orden: ' + error.message);
+  };
+  // Táctil (celu y tablet)
+  listaEl.addEventListener('touchstart', (ev) => { ultimoToque = Date.now(); if (ev.touches.length === 1) empezar(ev, ev.touches[0].clientX, ev.touches[0].clientY); else terminar(false); }, {passive: true});
+  document.addEventListener('touchmove', (ev) => { if (arrastre) mover(ev, ev.touches[0].clientX, ev.touches[0].clientY); }, {passive: false});
+  document.addEventListener('touchend', () => { ultimoToque = Date.now(); terminar(true); });
+  document.addEventListener('touchcancel', () => terminar(false));
+  // Mouse (compu)
+  listaEl.addEventListener('mousedown', (ev) => { if (ev.button !== 0 || Date.now() - ultimoToque < 800) return; empezar(ev, ev.clientX, ev.clientY); });
+  document.addEventListener('mousemove', (ev) => { if (arrastre) mover(ev, ev.clientX, ev.clientY); });
+  document.addEventListener('mouseup', () => terminar(true));
+  // Que el mantener apretado no abra el menú del sistema ni seleccione texto
+  listaEl.addEventListener('contextmenu', (ev) => { if (arrastre) ev.preventDefault(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && arrastre && arrastre.activo) terminar(false); });
 
   // ---- Historial de un día ----
   const ayer = () => sumarDias(hoyPY(), -1);
