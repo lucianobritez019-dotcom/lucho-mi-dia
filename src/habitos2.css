@@ -1,0 +1,31 @@
+/* Mi día: hábitos más compactos y sin huecos (va después de imagenes.css en especificidad) */
+.hb-lista .hb-card{grid-template-columns:48px minmax(0,1fr);grid-template-areas:"chk tx" "chk meta" "sem sem";column-gap:14px;row-gap:8px;min-height:0;padding:12px 14px;align-items:center}
+.hb-lista .hb-card:has(.nota-img){grid-template-columns:48px 60px minmax(0,1fr);grid-template-areas:"chk img tx" "chk img meta" "sem sem sem"}
+.hb-lista .hb-card .hb-check{grid-area:chk}
+.hb-lista .hb-card .nota-img{grid-area:img;width:60px;height:60px;border-radius:14px;align-self:center}
+.hb-lista .hb-card .hb-tx{grid-area:tx;align-self:end}
+.hb-lista .hb-card .hb-meta{grid-area:meta;align-self:start;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
+.hb-lista .hb-card .hb-semana{grid-area:sem;grid-column:auto}
+.hb-lista .hb-card .hb-semana i{height:22px}
+/* Descripciones y frases motivacionales completas, sin cortar con "..." */
+.hb-tx small{display:block!important;-webkit-line-clamp:unset!important;overflow:visible!important;white-space:normal;overflow-wrap:anywhere}
+.lista-main .item-s,.lista-main .item:has(.nota-img) .item-s,.der .item-s{display:block!important;-webkit-line-clamp:unset!important;overflow:visible!important;white-space:normal}
+.hb-top-n{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.hb-msg,.prog-msg{white-space:normal;overflow:visible}
+.hb-lista .hb-opc{white-space:nowrap}
+
+/* Minutos superados: que no se tachen al marcar el hábito */
+.hb-lista .hb-card.hecho .hb-tx .sp-plus b{text-decoration:none;color:#ffcf5c}
+.hb-lista .hb-card .sp-plus,.hb-lista .hb-card .sp-min{max-width:100%}
+.hb-lista .hb-card .sp-plus small{display:block;-webkit-line-clamp:unset}
+
+@media (min-width:1000px){
+  .hb-lista{display:block;columns:2;column-gap:12px}
+  .hb-lista > *{break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 12px}
+  .hb-lista .cr-h,.hb-lista .hb-vacio{column-span:all;-webkit-column-span:all}
+}
+@media (max-width:640px){
+  .hb-lista .hb-card{grid-template-columns:44px minmax(0,1fr)}
+  .hb-lista .hb-card:has(.nota-img){grid-template-columns:44px 52px minmax(0,1fr)}
+  .hb-lista .hb-card .nota-img{width:52px;height:52px;border-radius:12px}
+}

@@ -1,0 +1,33 @@
+/* Mi día: compra sugerida del plan BTC */
+.pl-card{--pl:var(--oro);position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 16px 14px 18px;border:1px solid rgba(255,181,71,.45);background:linear-gradient(160deg,rgba(255,181,71,.12),rgba(124,92,255,.06));color:var(--fg);cursor:default;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.pl-card::before{content:'';position:absolute;left:0;top:0;width:3px;height:100%;background:var(--pl);box-shadow:0 0 12px var(--pl)}
+.pl-card[role=button]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,filter .15s}
+.pl-card[role=button]:hover{filter:brightness(1.12)}
+.pl-card[role=button]:active{transform:scale(.98)}
+.pl-card.pl-toca,.pl-card.pl-extra{animation:pl-late 2.6s ease-in-out infinite}
+.pl-card.pl-extra{--pl:#ff8a3d;border-color:rgba(255,138,61,.6)}
+.pl-card.pl-hecho,.pl-card.pl-cumplido{--pl:var(--cian);border-color:rgba(45,226,196,.45);background:linear-gradient(160deg,rgba(45,226,196,.1),rgba(124,92,255,.05))}
+.pl-card.pl-libre{--pl:#a99bff;border-color:rgba(124,92,255,.45);background:rgba(124,92,255,.07)}
+@keyframes pl-late{50%{box-shadow:0 0 22px rgba(255,181,71,.35)}}
+.pl-cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.18em}
+.pl-lbl{color:var(--pl);font-weight:700}
+.pl-nom{color:var(--mut);letter-spacing:.06em}
+.pl-monto{font-family:var(--mono);font-size:32px;line-height:1.05;font-weight:700;color:var(--pl);text-shadow:0 0 18px var(--pl)}
+.pl-grande .pl-monto{font-size:44px}
+.pl-sub{margin:0;font-size:13.5px;line-height:1.45}
+.pl-barra{height:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3)}
+.pl-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8a3d,#ffb547,#2de2c4);box-shadow:0 0 10px rgba(255,181,71,.6);transition:width 1.2s cubic-bezier(.3,1.1,.5,1)}
+.pl-pie{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-family:var(--mono);font-size:11.5px;color:var(--mut)}
+.pl-tramos{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--line2)}
+.pl-tramo{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;font-size:13px}
+.pl-tramo b{font-family:var(--mono)}
+.pl-tramo small{grid-column:1/-1;font-family:var(--mono);font-size:11px;color:var(--mut)}
+.pl-tramo.ok b,.pl-tramo.ok small{color:var(--cian)}
+@media (prefers-reduced-motion:reduce){.pl-card{animation:none}.pl-barra i{transition:none}}
+.pl-det{display:none;flex-direction:column;gap:8px;padding-top:4px}
+.pl-card.abierta .pl-det{display:flex;animation:pl-abre .2s ease-out}
+@keyframes pl-abre{from{opacity:0;transform:translateY(-4px)}}
+.pl-cab .pl-nom::after{content:' ▾';color:var(--pl)}
+.pl-card.abierta .pl-cab .pl-nom::after{content:' ▴'}
+.pl-pie{border-bottom:0}

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d0b19">
+<title>Mi día</title>
+<link rel="icon" type="image/svg+xml" href="icono.svg">
+<link rel="alternate icon" type="image/png" href="icono.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icono.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi día">
+<link rel="stylesheet" href="estilos.css?v=10">
+<link rel="stylesheet" href="estilos2.css?v=10">
+<link rel="stylesheet" href="cripto.css?v=3">
+<link rel="stylesheet" href="habitos.css?v=1">
+<link rel="stylesheet" href="habitos2.css?v=2">
+<link rel="stylesheet" href="foco.css?v=1">
+<link rel="stylesheet" href="imagenes.css?v=1">
+<link rel="stylesheet" href="plan.css?v=1">
+</head>
+<body>
+<div class="fondo" aria-hidden="true"></div>
+<div class="env">
+
+<section id="p-login" class="login" hidden>
+<div class="marca"><span class="anillo chico" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>MI DÍA</h1><p class="sub">Sistema personal de Lucho</p></div></div>
+<form class="caja" id="form-login">
+<h2>Identificación</h2>
+<p>Poné tu email y te mandamos un código para entrar.</p>
+<input type="email" id="email" required autocomplete="email" inputmode="email" placeholder="tu@email.com" aria-label="Email">
+<button type="submit" class="btn-p" id="btn-login">Enviarme el código</button>
+<p class="err" id="login-error" hidden></p>
+</form>
+</section>
+
+<section id="p-enviado" class="login" hidden>
+<div class="marca"><span class="anillo chico" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>MI DÍA</h1><p class="sub">Sistema personal de Lucho</p></div></div>
+<form class="caja" id="form-codigo">
+<h2>Revisá tu correo</h2>
+<p>Te mandamos un código a <b id="enviado-a"></b>. Escribilo acá para entrar.</p>
+<input type="text" id="codigo" class="codigo" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="000000" aria-label="Código del mail">
+<button type="submit" class="btn-p" id="btn-codigo">Entrar</button>
+<p class="err" id="codigo-error" hidden></p>
+<button type="button" class="link" id="otro-email">Usar otro email</button>
+</form>
+</section>
+
+<section id="p-sinacceso" class="login" hidden>
+<div class="marca"><span class="anillo chico" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>MI DÍA</h1><p class="sub">Sistema personal de Lucho</p></div></div>
+<div class="caja">
+<h2>Acceso denegado</h2>
+<p>Esta app es personal de Lucho. El email <b id="usuario-2"></b> no puede verla.</p>
+<button type="button" class="btn-p" data-salir>Salir</button>
+</div>
+</section>
+
+<section id="p-tablero" hidden>
+<header class="hud">
+<div class="hud-izq">
+<span class="marca-app">MI DÍA<small class="tag-bes">(modo BES)</small></span>
+<div class="hud-tx">
+<h1 id="saludo">Buen día, Lucho</h1>
+<p class="sub"><span id="fecha-larga">—</span><span class="estado-linea"><span class="punto"></span><span id="estado-sistema">EN LÍNEA</span></span></p>
+</div>
+</div>
+<div class="controles">
+<label class="switch"><input type="checkbox" id="ver-bes" checked><span class="riel"><span class="perilla"></span></span><span class="switch-t">BES</span></label>
+<button type="button" class="btn-s" id="btn-avisos">🔔 Avisos</button>
+<button type="button" class="btn-s" id="recargar" title="Actualizar">⟳</button>
+<button type="button" class="btn-s" data-salir>Salir</button>
+</div>
+</header>
+
+<div class="tablero">
+<aside class="lado">
+<div class="mando">
+<span class="anillo" aria-hidden="true"><i></i><i></i><i></i><b id="hora-grande">--:--</b></span>
+<section class="prog" id="stats" aria-live="polite"></section>
+</div>
+<nav class="vistas" id="vistas" aria-label="Qué ver"></nav>
+</aside>
+
+<main class="centro" id="centro">
+<div class="centro-cab">
+<h2 id="vista-t">Para hacer hoy</h2>
+<div class="seg" id="seg-amb" role="group" aria-label="De quién"><button type="button" data-amb="todo">Todo</button><button type="button" data-amb="personal">Personal</button><button type="button" data-amb="bes">BES</button></div>
+<label class="buscar"><span aria-hidden="true">⌕</span><input type="search" id="buscar" placeholder="Buscar…  ( / )" aria-label="Buscar"></label>
+</div>
+<p class="lead" id="resumen" hidden></p>
+<div class="lista lista-main" id="lista"></div>
+<section class="historial" id="historial" hidden>
+<div class="hist-cab"><h2 id="hist-titulo">Historial</h2><label>Día <input type="date" id="hist-fecha"></label></div>
+<div class="hist-cols">
+<section class="panel ok"><h3>Hecho</h3><div class="lista" id="hist-hechas"></div></section>
+<section class="panel pend"><h3 id="hist-t-sin">Quedó sin hacer</h3><div class="lista" id="hist-sin"></div></section>
+<section class="panel desc"><h3>Descartado</h3><div class="lista" id="hist-desc"></div></section>
+</div>
+</section>
+</main>
+
+<aside class="der">
+<section class="panel hab-panel" id="hab-panel" hidden><h3>Hábitos de hoy</h3><div class="lista" id="hab-mini"></div></section>
+<section class="panel"><h3>Agenda de hoy</h3><div class="lista" id="agenda"></div></section>
+<section class="panel"><h3>Lo que viene</h3><div class="lista" id="proximos"></div><button type="button" class="link" id="ver-pro" hidden>Ver todo →</button></section>
+<section class="panel"><h3>Ideas</h3><div class="lista" id="ideas-mini"></div><button type="button" class="link" id="ver-ideas" hidden>Ver todas →</button></section>
+</aside>
+</div>
+<p class="pie"><span id="estado">—</span><span class="ayuda">Para anotar algo, decile a Claude en el chat: "anotá…", "idea de…", "recordame el jueves…" o "recordame todos los días…". Lo que no marques sigue apareciendo hasta que lo hagas o lo descartes.</span></p>
+</section>
+
+<p id="cargando-inicial" class="cargando">INICIANDO…</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="privado.js?v=1"></script>
+<script src="imagenes.js?v=1"></script>
+<script src="app.js?v=10"></script>
+<script src="cripto.js?v=4"></script>
+<script src="habitos.js?v=1"></script>
+<script src="plan.js?v=1"></script>
+<script src="rh.js?v=1"></script>
+<script src="comidas.js?v=1"></script>
+<script src="btcprecio.js?v=1"></script>
+<script src="superado.js?v=1"></script>
+</body>
+</html>
