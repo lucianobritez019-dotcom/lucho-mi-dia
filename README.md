@@ -14,3 +14,9 @@ Desde la carpeta `src/`:
 ```
 vercel deploy --prod
 ```
+
+También se puede publicar desde GitHub: el contenido de `src/` se sube a la rama `publicar` (con los archivos en la raíz) y se crea un deploy de producción en Vercel desde esa rama.
+
+## Orden de las tarjetas
+
+Manteniendo apretada una tarjeta (celu, tablet o compu) se puede mover dentro de su grupo. El orden se guarda en Supabase (tabla `mi_dia_orden`, funciones `mi_dia_orden_leer` y `mi_dia_orden_guardar`), así que es el mismo en todos los dispositivos.
