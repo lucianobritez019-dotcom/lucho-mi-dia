@@ -1,12 +1,19 @@
 /* Mover tarjetas: mantener apretado y arrastrar */
-#lista .item.movible{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;transition:transform .18s ease,background .2s,box-shadow .2s}
+#lista .item.movible{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;will-change:transform;transition:background .25s ease,box-shadow .25s ease}
 #lista .item.movible .item-s,#lista .item.movible .item-t{-webkit-user-select:none;user-select:none}
-#lista .item.presionando{transform:scale(.985);background:rgba(124,92,255,.06);transition:transform .38s ease,background .38s}
-#lista .item.arrastrando{z-index:5;transform:scale(1.02);background:rgba(24,20,44,.96);box-shadow:0 0 0 1px var(--acento,var(--cian)),0 10px 30px rgba(0,0,0,.55),0 0 18px rgba(45,226,196,.25);border-radius:6px;cursor:grabbing;transition:none}
-#lista .item.soltada{animation:orden-suelta .4s ease-out}
-@keyframes orden-suelta{0%{box-shadow:0 0 0 1px var(--cian),0 0 18px rgba(45,226,196,.35)}100%{box-shadow:none}}
+/* mientras mantenés apretado: se hunde apenas, avisando que se va a levantar */
+#lista .item.presionando{transform:scale(.975);background:rgba(124,92,255,.07);transition:transform .35s cubic-bezier(.2,.8,.2,1),background .35s ease}
+/* levantada: flota arriba de las demás */
+#lista .item.arrastrando{z-index:20;background:rgba(28,23,52,.98);border-radius:10px;border-top-color:transparent;
+  box-shadow:0 0 0 1px rgba(45,226,196,.55),0 18px 40px -8px rgba(0,0,0,.7),0 6px 14px rgba(0,0,0,.35),0 0 26px rgba(45,226,196,.18);cursor:grabbing}
+#lista .item.arrastrando+.item{border-top-color:transparent}
+#lista .item.aterrizando{z-index:20;background:rgba(28,23,52,.98);border-radius:10px;box-shadow:0 0 0 1px rgba(45,226,196,.3),0 4px 10px rgba(0,0,0,.3)}
+/* al soltarla: un destello suave */
+#lista .item.soltada{animation:orden-suelta .5s ease-out}
+@keyframes orden-suelta{0%{background:rgba(45,226,196,.12)}100%{background:transparent}}
 body.ordenando,body.ordenando *{cursor:grabbing!important;-webkit-user-select:none!important;user-select:none!important}
-body.ordenando #lista .item.movible:not(.arrastrando){opacity:.85}
+body.ordenando #lista .item.movible:not(.arrastrando){opacity:.9}
+@media (prefers-reduced-motion:reduce){#lista .item.movible{transition:none!important}}
 
 /* Confirmar antes de descartar */
 .conf-capa{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(5,4,12,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:conf-entra .16s ease-out}
