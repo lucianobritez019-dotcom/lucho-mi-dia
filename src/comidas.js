@@ -32,7 +32,7 @@
       '.cm-semana i b{display:block;width:100%;min-height:2px;border-radius:2px 2px 0 0;background:rgba(45,226,196,.35)}' +
       '.cm-semana i.hoy b{background:var(--cm);box-shadow:0 0 8px var(--cm)}.cm-semana i.hoy{color:var(--cm)}' +
       '.cm-macros{display:flex;flex-direction:column;gap:5px}' +
-      '.cm-m{display:grid;grid-template-columns:62px 1fr 48px;align-items:center;gap:8px;font-family:var(--mono,monospace);font-size:11.5px}' +
+      '.cm-m{display:grid;grid-template-columns:62px 1fr 62px;align-items:center;gap:8px;font-family:var(--mono,monospace);font-size:11.5px}' +
       '.cm-m span:first-child{color:var(--mut,#8f8aa8)}.cm-m span:last-child{text-align:right}' +
       '.cm-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}' +
       '.cm-bar b{display:block;height:100%;width:0;border-radius:3px;transition:width 1s cubic-bezier(.2,.9,.3,1)}' +
@@ -45,6 +45,15 @@
       '.cm-item{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut,#8f8aa8)}.cm-item span:last-child{font-family:var(--mono,monospace)}' +
       '.cm-vacio{margin:0;font-size:12.5px;color:var(--mut,#8f8aa8)}' +
       '.cm-pie{font-family:var(--mono,monospace);font-size:10px;color:var(--mut,#8f8aa8);letter-spacing:.08em}' +
+      '.cm-obj{display:flex;flex-direction:column;gap:6px;cursor:pointer}' +
+      '.cm-obj-bar{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden}' +
+      '.cm-obj-bar b{position:absolute;left:0;top:0;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--cm),#7c5cff);box-shadow:0 0 12px var(--cm);transition:width 1.1s cubic-bezier(.2,.9,.3,1)}' +
+      '.cm-obj-bar s{position:absolute;top:0;height:100%;width:0;background:repeating-linear-gradient(45deg,rgba(255,181,71,.55) 0 4px,rgba(255,181,71,.25) 4px 8px);text-decoration:none;transition:width 1.1s cubic-bezier(.2,.9,.3,1)}' +
+      '.cm-obj.pasado .cm-obj-bar b{background:var(--cm2);box-shadow:0 0 12px var(--cm2)}' +
+      '.cm-obj-txt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:var(--mono,monospace);font-size:11px;color:var(--mut,#8f8aa8)}' +
+      '.cm-obj-txt b{color:var(--cm);font-weight:700}.cm-obj.pasado .cm-obj-txt b{color:var(--cm2)}' +
+      '.cm-dep{display:flex;flex-wrap:wrap;gap:6px}' +
+      '.cm-dep span{font-family:var(--mono,monospace);font-size:10.5px;padding:2px 7px;border:1px solid rgba(255,181,71,.5);color:var(--cm2);border-radius:3px;box-shadow:0 0 8px rgba(255,181,71,.18) inset}' +
       '@media (prefers-reduced-motion:reduce){.cm-num.sube{animation:none}.cm-bar b{transition:none}}';
     document.head.append(s);
   };
@@ -80,8 +89,13 @@
 
     const top = el('div', 'cm-top');
     top.onclick = alternar;
+    const obj = datos.objetivo && n0(datos.objetivo.base) ? datos.objetivo : null;
+    const dep = Array.isArray(datos.ejercicio) ? datos.ejercicio : [];
+    const kDep = dep.reduce((a, d) => a + n0(d.kcal), 0);
+    const meta = obj ? n0(obj.base) + kDep : 0;
+    const miles = (v) => n0(v).toLocaleString('es-PY');
     const num = el('div', 'cm-num', '0');
-    num.append(el('small', null, 'kcal'));
+    num.append(el('small', null, meta ? '/ ' + miles(meta) + ' kcal' : 'kcal'));
     const semana = el('div', 'cm-semana');
     const sem = Array.isArray(datos.semana) ? datos.semana : [];
     const max = Math.max(1, ...sem.map((d) => n0(d.kcal)));
@@ -96,6 +110,37 @@
     top.append(num, semana);
     card.append(cab, top);
 
+    const anim = [];
+    if (meta) {
+      const falta = meta - tot.kcal;
+      const caja = el('div', 'cm-obj' + (falta < 0 ? ' pasado' : ''));
+      caja.onclick = alternar;
+      const bar = el('div', 'cm-obj-bar');
+      const b = el('b');
+      bar.append(b);
+      anim.push([b, Math.min(100, Math.round(100 * tot.kcal / meta))]);
+      if (kDep) {
+        const s = el('s');
+        s.style.left = Math.round(100 * n0(obj.base) / meta) + '%';
+        bar.append(s);
+        anim.push([s, 100 - Math.round(100 * n0(obj.base) / meta)]);
+        s.title = 'Ganado con deporte';
+      }
+      const txt = el('div', 'cm-obj-txt');
+      txt.append(el('span', null, 'Base ' + miles(obj.base) + (kDep ? ' + deporte ' + miles(kDep) : '')));
+      const q = el('span');
+      if (falta >= 0) { q.append('Te quedan '); q.append(el('b', null, miles(falta))); q.append(' kcal'); }
+      else { q.append('Te pasaste '); q.append(el('b', null, miles(-falta))); q.append(' kcal'); }
+      txt.append(q);
+      caja.append(bar, txt);
+      if (dep.length) {
+        const chips = el('div', 'cm-dep');
+        dep.forEach((d) => chips.append(el('span', null, '⚡ ' + d.actividad + ' +' + miles(d.kcal))));
+        caja.append(chips);
+      }
+      card.append(caja);
+    }
+
     if (!comidas.length) {
       card.append(el('p', 'cm-vacio', 'Contale a Claude qué comiste (o mandale la foto) y aparece acá.'));
     } else {
@@ -108,7 +153,7 @@
         const b = el('b');
         bar.append(b);
         barras.push([b, Math.round(100 * gr * f / kTot)]);
-        fila.append(el('span', null, nombre), bar, el('span', null, n0(gr) + ' g'));
+        fila.append(el('span', null, nombre), bar, el('span', null, n0(gr) + (k === 'p' && obj && n0(obj.proteina) ? '/' + n0(obj.proteina) : '') + ' g'));
         macros.append(fila);
       });
       card.append(macros);
@@ -131,6 +176,8 @@
       lista.append(el('span', 'cm-pie', 'Calorías estimadas por Claude · ' + n0(tot.p) + ' g de proteína hoy'));
       card.append(lista);
     }
+
+    requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
 
     const vieja = document.getElementById('cm-card');
     if (vieja) vieja.replaceWith(card);
