@@ -529,87 +529,143 @@
   };
 
   // ---- Mover tarjetas: mantener apretado y arrastrar (celu, tablet y compu) ----
-  const ESPERA = 380; // ms apretado antes de poder mover
+  // La tarjeta se levanta y sigue al dedo; las demás se corren con animación para abrirle lugar.
+  const ESPERA = 350; // ms apretado antes de poder mover
+  const SUAVE = 'transform .26s cubic-bezier(.2,.8,.2,1)';
   let arrastre = null;
   let ultimoToque = 0;
   const listaEl = $('lista');
   const hermanos = (it) => [...listaEl.querySelectorAll('.item.movible')].filter((e) => e.dataset.grupo === it.dataset.grupo);
+  // Vibración cortita: Android con vibrate; iPhone (iOS 18+) con el truco del interruptor nativo
+  let hapticoIOS = null;
+  const vibrar = (fuerte) => {
+    try { if (navigator.vibrate) { navigator.vibrate(fuerte ? 18 : 8); return; } } catch (e) { /* nada */ }
+    try {
+      if (!hapticoIOS) {
+        const lab = document.createElement('label');
+        const sw = document.createElement('input');
+        sw.type = 'checkbox';
+        sw.setAttribute('switch', '');
+        lab.append(sw);
+        lab.style.display = 'none';
+        lab.setAttribute('aria-hidden', 'true');
+        document.head.append(lab);
+        hapticoIOS = lab;
+      }
+      hapticoIOS.click();
+    } catch (e) { /* sin vibración */ }
+  };
   const empezar = (ev, x, y) => {
     const it = ev.target.closest && ev.target.closest('.item.movible');
     if (!it || !listaEl.contains(it) || arrastre) return;
     if (ev.target.closest('input,button,a,label,summary,select,textarea,.adj-tira')) return;
     if (hermanos(it).length < 2) return;
     it.classList.add('presionando');
-    arrastre = {it, x, y, activo: false, timer: setTimeout(activar, ESPERA)};
+    arrastre = {it, x0: x, y0: y, x, y, activo: false, timer: setTimeout(activar, ESPERA)};
   };
   function activar() {
     if (!arrastre) return;
-    const it = arrastre.it;
-    arrastre.activo = true;
-    arrastre.antes = hermanos(it).map((e) => e.dataset.clave).join('|');
+    const a = arrastre, it = a.it;
+    a.activo = true;
+    a.lista = hermanos(it);
+    a.ini = a.lista.indexOf(it);
+    a.pos = a.ini;
+    a.alto = it.offsetHeight;
+    a.scroll0 = window.scrollY;
+    // centros originales de cada tarjeta (en coordenadas de la página)
+    a.centros = a.lista.map((e) => { const r = e.getBoundingClientRect(); return r.top + window.scrollY + r.height / 2; });
+    a.antes = a.lista.map((e) => e.dataset.clave).join('|');
+    a.lista.forEach((e) => { if (e !== it) e.style.transition = SUAVE; });
     it.classList.remove('presionando');
     it.classList.add('arrastrando');
+    // se levanta con un pequeño rebote
+    it.style.transition = 'transform .22s cubic-bezier(.34,1.56,.64,1), box-shadow .22s ease';
+    it.style.transform = 'translate3d(0,0,0) scale(1.035)';
+    setTimeout(() => { if (arrastre === a) it.style.transition = 'box-shadow .22s ease'; }, 220);
     document.body.classList.add('ordenando');
-    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* sin vibración */ }
+    vibrar(true);
     try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) { /* nada */ }
     bucle();
   }
-  // Animación suave de las demás tarjetas cuando se corren
-  const correr = (nodos, cambio) => {
-    const antes = new Map(nodos.map((n) => [n, n.getBoundingClientRect().top]));
-    cambio();
-    nodos.forEach((n) => {
-      if (n === arrastre.it) return;
-      const d = antes.get(n) - n.getBoundingClientRect().top;
-      if (!d) return;
-      n.style.transition = 'none';
-      n.style.transform = 'translateY(' + d + 'px)';
-      requestAnimationFrame(() => { n.style.transition = 'transform .18s ease'; n.style.transform = ''; });
+  // Dónde caería según la posición del dedo, y correr las demás para abrir el hueco
+  const pintarArrastre = () => {
+    const a = arrastre;
+    const dy = a.y - a.y0 + (window.scrollY - a.scroll0);
+    const dx = (a.x - a.x0) * 0.12; // apenas acompaña de costado, como las apps nativas
+    a.it.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(1.035)';
+    const centro = a.centros[a.ini] + dy;
+    let pos = a.ini;
+    a.lista.forEach((e, i) => {
+      if (i === a.ini) return;
+      let corr = 0;
+      if (i > a.ini && centro > a.centros[i]) { corr = -a.alto; pos++; }
+      else if (i < a.ini && centro < a.centros[i]) { corr = a.alto; pos--; }
+      const t = corr ? 'translate3d(0,' + corr + 'px,0)' : '';
+      if (e.style.transform !== t) e.style.transform = t;
     });
-  };
-  const reubicar = () => {
-    const it = arrastre.it, y = arrastre.y;
-    const todos = hermanos(it);
-    const otros = todos.filter((e) => e !== it);
-    let destino = null;
-    for (const h of otros) { const r = h.getBoundingClientRect(); if (y < r.top + r.height / 2) { destino = h; break; } }
-    if (destino) { if (it.nextElementSibling !== destino) correr(todos, () => destino.before(it)); }
-    else { const ult = otros[otros.length - 1]; if (ult && ult.nextElementSibling !== it) correr(todos, () => ult.after(it)); }
+    if (pos !== a.pos) { a.pos = pos; vibrar(false); }
   };
   // Si llevás la tarjeta cerca del borde de la pantalla, la lista se desplaza sola
   function bucle() {
     if (!arrastre || !arrastre.activo) return;
-    const y = arrastre.y, borde = 80, h = window.innerHeight;
-    const v = y < borde ? -Math.ceil((borde - y) / 6) : y > h - borde ? Math.ceil((y - (h - borde)) / 6) : 0;
-    if (v) { window.scrollBy(0, v); reubicar(); }
+    const y = arrastre.y, borde = 90, h = window.innerHeight;
+    // solo si ya moviste el dedo hacia ese borde (así no se desplaza apenas la levantás)
+    const subiendo = arrastre.y0 - y > 30, bajando = y - arrastre.y0 > 30;
+    const v = y < borde && subiendo ? -Math.ceil((borde - y) / 5) : y > h - borde && bajando ? Math.ceil((y - (h - borde)) / 5) : 0;
+    if (v) { window.scrollBy(0, v); pintarArrastre(); }
     requestAnimationFrame(bucle);
   }
+  let cuadro = 0;
   const mover = (ev, x, y) => {
     if (!arrastre) return;
-    if (!arrastre.activo) { if (Math.hypot(x - arrastre.x, y - arrastre.y) > 10) terminar(false); return; }
+    if (!arrastre.activo) { if (Math.hypot(x - arrastre.x0, y - arrastre.y0) > 10) terminar(false); return; }
     if (ev.type === 'touchmove' && !ev.cancelable) { terminar(false); return; }
     ev.preventDefault();
+    arrastre.x = x;
     arrastre.y = y;
-    reubicar();
+    if (!cuadro) cuadro = requestAnimationFrame(() => { cuadro = 0; if (arrastre && arrastre.activo) pintarArrastre(); });
   };
+  const limpiar = (lista) => lista.forEach((e) => { e.style.transition = 'none'; e.style.transform = ''; });
   const terminar = (guardar) => {
     if (!arrastre) return;
     const a = arrastre;
     clearTimeout(a.timer);
     arrastre = null;
-    a.it.classList.remove('presionando', 'arrastrando');
+    a.it.classList.remove('presionando');
     document.body.classList.remove('ordenando');
-    if (a.activo) {
+    if (!a.activo) { if (redibujarLuego) { redibujarLuego = false; setTimeout(dibujar, 0); } return; }
+    if (cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
+    if (guardar) { arrastre = a; pintarArrastre(); arrastre = null; } // tomar la última posición del dedo
+    const destino = guardar ? a.pos : a.ini;
+    // cuánto tiene que bajar o subir la tarjeta para caer justo en su lugar
+    let fin = 0;
+    if (destino > a.ini) for (let i = a.ini + 1; i <= destino; i++) fin += a.lista[i].offsetHeight;
+    else for (let i = destino; i < a.ini; i++) fin -= a.lista[i].offsetHeight;
+    if (destino === a.ini) a.lista.forEach((e) => { if (e !== a.it) e.style.transform = ''; });
+    a.it.style.transition = 'transform .3s cubic-bezier(.2,.9,.25,1.12), box-shadow .3s ease';
+    a.it.style.transform = 'translate3d(0,' + fin + 'px,0) scale(1)';
+    a.it.classList.remove('arrastrando');
+    a.it.classList.add('aterrizando');
+    vibrar(false);
+    // que el clic de soltar no abra ni marque nada
+    const frenarClic = (e) => { e.stopPropagation(); e.preventDefault(); };
+    document.addEventListener('click', frenarClic, true);
+    setTimeout(() => document.removeEventListener('click', frenarClic, true), 60);
+    setTimeout(() => {
+      // acomodar el orden real en la página sin que se note el salto
+      limpiar(a.lista);
+      if (destino !== a.ini) {
+        const otros = a.lista.filter((e) => e !== a.it);
+        if (destino >= otros.length) otros[otros.length - 1].after(a.it); else otros[destino].before(a.it);
+      }
+      a.it.classList.remove('aterrizando');
       a.it.classList.add('soltada');
-      setTimeout(() => a.it.classList.remove('soltada'), 400);
+      setTimeout(() => a.it.classList.remove('soltada'), 500);
+      requestAnimationFrame(() => a.lista.forEach((e) => { e.style.transition = ''; }));
       const claves = hermanos(a.it).map((e) => e.dataset.clave);
       if (guardar && claves.join('|') !== a.antes) guardarOrden(claves);
-      // que el clic de soltar no abra ni marque nada
-      const frenarClic = (e) => { e.stopPropagation(); e.preventDefault(); };
-      document.addEventListener('click', frenarClic, true);
-      setTimeout(() => document.removeEventListener('click', frenarClic, true), 50);
-    }
-    if (redibujarLuego || (a.activo && !guardar)) { redibujarLuego = false; setTimeout(dibujar, 0); }
+      if (redibujarLuego) { redibujarLuego = false; setTimeout(dibujar, 0); }
+    }, 310);
   };
   const guardarOrden = async (claves) => {
     const usadas = claves.map((c) => ordenMan[c]).filter((v) => v != null).sort((a, b) => a - b);
