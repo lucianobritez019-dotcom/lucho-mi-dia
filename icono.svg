@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+<radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#241a4a"/><stop offset=".6" stop-color="#110d22"/><stop offset="1" stop-color="#06050b"/></radialGradient>
+<linearGradient id="neo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b6bff"/><stop offset=".55" stop-color="#4fb8ff"/><stop offset="1" stop-color="#2de2c4"/></linearGradient>
+<radialGradient id="sol" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#fff4c9"/><stop offset=".35" stop-color="#ffcf5c"/><stop offset=".8" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff5f5f"/></radialGradient>
+<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb547" stop-opacity=".55"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient>
+<filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="g2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs><rect width="512" height="512" rx="114" fill="url(#bg)"/>
+<rect x="3" y="3" width="506" height="506" rx="111" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="2"/><circle cx="256" cy="256" r="168" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="18"/>
+<path d="M110.51 172.00 A168 168 0 1 1 198.54 413.87" fill="none" stroke="url(#neo)" stroke-width="18" stroke-linecap="round" filter="url(#g)"/>
+<circle cx="256" cy="256" r="128" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="10"/>
+<path d="M366.85 320.00 A128 128 0 1 1 192.00 145.15" fill="none" stroke="#ffb547" stroke-width="10" stroke-linecap="round" filter="url(#g2)"/>
+<circle cx="198.5" cy="413.9" r="12" fill="#e9fffb" filter="url(#g2)"/>
+<circle cx="256" cy="256" r="96" fill="url(#halo)"/>
+<circle cx="256" cy="256" r="56" fill="url(#sol)" filter="url(#g)"/></svg>

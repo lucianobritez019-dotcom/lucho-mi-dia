@@ -1,0 +1,56 @@
+/* Mi día: imagen animada de cada nota y hábito */
+.nota-img{flex:none;display:block;width:52px;height:52px;border-radius:14px;box-shadow:0 0 16px rgba(124,92,255,.28);transition:opacity .2s,filter .2s}
+.lista-main .nota-img{width:84px;height:84px;border-radius:18px}
+.lista-main .item:has(.nota-img){align-items:center;gap:14px}
+.lista-main .item:has(.nota-img) .item-t{font-size:17px}
+.item.hecho .nota-img,.item.pasado .nota-img,.hb-card.hecho .nota-img{opacity:.4;filter:grayscale(.6)}
+.der .nota-img{width:40px;height:40px;border-radius:10px;box-shadow:none}
+.der .item:has(.nota-img){align-items:center;gap:10px}
+/* Hábitos en grande */
+.hb-card:has(.nota-img){grid-template-columns:48px 72px 1fr auto}
+.hb-card:has(.nota-img) .hb-semana{grid-column:3/-1}
+.hb-card .nota-img{width:72px;height:72px;border-radius:16px}
+
+/* El resumen del día va como dibujo, sin texto */
+#resumen{display:none!important}
+#resumen[hidden]+#dia-visual{display:none}
+#dia-visual{border:1px solid var(--line);border-left:3px solid var(--cian);background:rgba(24,20,44,.7);padding:4px 8px 0;line-height:0}
+.dv-svg{display:block}
+.dv-pulso{transform-box:fill-box;transform-origin:center;animation:dvPulso 2.2s ease-in-out infinite}
+.dv-tw{transform-box:fill-box;transform-origin:center;animation:dvTw 2.4s ease-in-out infinite}
+.dv-onda{transform-box:fill-box;transform-origin:center;animation:dvOnda 2s ease-out infinite}
+.dv-draw{stroke-dasharray:100;animation:dvDraw 3.4s ease-in-out infinite}
+.dv-flecha{animation:dvFlecha 1.8s ease-in-out infinite}
+@keyframes dvPulso{0%,100%{opacity:.6;transform:scale(.9)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes dvTw{0%,100%{opacity:.1;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+@keyframes dvOnda{0%{opacity:.9;transform:scale(.5)}100%{opacity:0;transform:scale(1.8)}}
+@keyframes dvDraw{0%{stroke-dashoffset:100}40%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:100}}
+@keyframes dvFlecha{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
+/* Paneles vacíos: dibujito en vez de texto */
+.vacio.dv-listo{font-size:0;line-height:0;opacity:1;padding:2px 0}
+.dv-vacio{display:inline-block;opacity:.85}
+@media (prefers-reduced-motion:reduce){.dv-pulso,.dv-tw,.dv-onda,.dv-draw,.dv-flecha{animation:none}}
+
+/* Celular: imagen | texto | casilla, para que el texto tenga lugar */
+@media (max-width:640px){
+  .lista-main .item:has(.nota-img){display:grid;grid-template-columns:56px minmax(0,1fr) 30px;grid-template-areas:"img hora chk" "img txt chk" "img des chk";column-gap:12px;row-gap:2px;align-items:center;padding:12px 4px}
+  .lista-main .item:has(.nota-img) .nota-img{grid-area:img;width:56px;height:56px;border-radius:14px;align-self:start}
+  .lista-main .item:has(.nota-img) input{grid-area:chk;margin:0}
+  .lista-main .item:has(.nota-img) .hora{grid-area:hora;min-width:0;font-size:12.5px;margin:0}
+  .lista-main .item:has(.nota-img) .item-c{grid-area:txt}
+  .lista-main .item:has(.nota-img) .item-t{font-size:16px}
+  .lista-main .item:has(.nota-img) .quitar{grid-area:des;justify-self:start;align-self:start;border:0;padding:4px 0 0;font-size:10px;opacity:.55}
+  .lista-main .item:has(.nota-img) .item-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .lista-main .item.atrasado:has(.nota-img){padding-left:10px}
+  .hb-card:has(.nota-img){grid-template-columns:44px 56px 1fr auto}
+  .hb-card .nota-img{width:56px;height:56px;border-radius:12px}
+}
+/* Web y tablet: la hora va arriba del título, así todos los títulos quedan alineados */
+@media (min-width:641px){
+  .lista-main .item:has(.nota-img){display:grid;grid-template-columns:84px 28px minmax(0,1fr) auto;grid-template-areas:"img chk hora des" "img chk txt des";column-gap:14px;row-gap:2px;align-items:center}
+  .lista-main .item:has(.nota-img) .nota-img{grid-area:img}
+  .lista-main .item:has(.nota-img) input{grid-area:chk;margin:0}
+  .lista-main .item:has(.nota-img) .hora{grid-area:hora;min-width:0;margin:0;font-size:13px;align-self:end}
+  .lista-main .item:has(.nota-img) .item-c{grid-area:txt;align-self:start}
+  .lista-main .item:has(.nota-img) .quitar,.lista-main .item:has(.nota-img) .item-d{grid-area:des}
+}

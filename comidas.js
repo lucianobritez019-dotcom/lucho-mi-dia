@@ -1,0 +1,156 @@
+// Mi día: comidas del día (las anota Claude desde el chat en mi_dia_comidas). Tarjeta en la columna derecha.
+(function () {
+  const sb = window.supabase.createClient('https://xdwfnfsxnuvwwoxzwqne.supabase.co',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhkd2ZuZnN4bnV2d3dveHp3cW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDQwMTUsImV4cCI6MjA3NDEyMDAxNX0.fBhtfAEEhd5FbfmE4aziLH-1zoHDmVPJWWZ5Lr-d4Mk',
+    {auth: {persistSession: true, autoRefreshToken: false, detectSessionInUrl: false}});
+  const ZONA = 'America/Asuncion';
+  const hoyPY = () => new Intl.DateTimeFormat('en-CA', {timeZone: ZONA}).format(new Date());
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const n0 = (v) => Math.round(Number(v) || 0);
+  const LETRA = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+  const letraDia = (f) => LETRA[new Date(f + 'T12:00:00Z').getUTCDay()];
+
+  let datos = null;
+  let abierta = false;
+  let ultimoTotal = 0;
+
+  const estilo = () => {
+    if (document.getElementById('cm-estilo')) return;
+    const s = document.createElement('style');
+    s.id = 'cm-estilo';
+    s.textContent =
+      '.cm-card{--cm:#2de2c4;--cm2:#ffb547;position:relative;display:flex;flex-direction:column;gap:8px;padding:14px 16px 14px 18px;border:1px solid rgba(45,226,196,.45);background:linear-gradient(160deg,rgba(45,226,196,.10),rgba(124,92,255,.05));color:var(--fg,#e9e6ff);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));touch-action:manipulation;-webkit-tap-highlight-color:transparent}' +
+      '.cm-card::before{content:"";position:absolute;left:0;top:0;width:3px;height:100%;background:var(--cm);box-shadow:0 0 12px var(--cm)}' +
+      '.cm-cab{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono,monospace);font-size:11px;letter-spacing:.18em;color:var(--cm);font-weight:700;cursor:pointer}' +
+      '.cm-cab span:last-child::after{content:" ▾"}.cm-card.abierta .cm-cab span:last-child::after{content:" ▴"}' +
+      '.cm-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;cursor:pointer}' +
+      '.cm-num{font-family:var(--mono,monospace);font-size:32px;font-weight:700;color:var(--cm);text-shadow:0 0 16px var(--cm);line-height:1.05}' +
+      '.cm-num small{font-size:13px;color:var(--fg,#e9e6ff);text-shadow:none;font-weight:400;margin-left:6px}' +
+      '.cm-num.sube{animation:cm-pulso .9s ease-out}@keyframes cm-pulso{0%{transform:scale(1.18);filter:brightness(1.6)}100%{transform:none;filter:none}}' +
+      '.cm-semana{display:flex;align-items:flex-end;gap:4px;height:38px}' +
+      '.cm-semana i{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;width:12px;height:100%;font-style:normal;font-family:var(--mono,monospace);font-size:9px;color:var(--mut,#8f8aa8)}' +
+      '.cm-semana i b{display:block;width:100%;min-height:2px;border-radius:2px 2px 0 0;background:rgba(45,226,196,.35)}' +
+      '.cm-semana i.hoy b{background:var(--cm);box-shadow:0 0 8px var(--cm)}.cm-semana i.hoy{color:var(--cm)}' +
+      '.cm-macros{display:flex;flex-direction:column;gap:5px}' +
+      '.cm-m{display:grid;grid-template-columns:62px 1fr 48px;align-items:center;gap:8px;font-family:var(--mono,monospace);font-size:11.5px}' +
+      '.cm-m span:first-child{color:var(--mut,#8f8aa8)}.cm-m span:last-child{text-align:right}' +
+      '.cm-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}' +
+      '.cm-bar b{display:block;height:100%;width:0;border-radius:3px;transition:width 1s cubic-bezier(.2,.9,.3,1)}' +
+      '.cm-m.p b{background:var(--cm);box-shadow:0 0 8px var(--cm)}.cm-m.c b{background:#7c5cff}.cm-m.g b{background:var(--cm2)}' +
+      '.cm-lista{display:none;flex-direction:column;gap:8px;margin-top:4px}.cm-card.abierta .cm-lista{display:flex}' +
+      '.cm-comida{display:flex;flex-direction:column;gap:3px;padding-top:8px;border-top:1px dashed var(--line2,rgba(255,255,255,.12))}' +
+      '.cm-comida-cab{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}.cm-comida-cab b{font-weight:600}' +
+      '.cm-comida-cab span{font-family:var(--mono,monospace);color:var(--cm);white-space:nowrap}' +
+      '.cm-hora{font-family:var(--mono,monospace);font-size:10.5px;color:var(--mut,#8f8aa8);letter-spacing:.1em}' +
+      '.cm-item{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut,#8f8aa8)}.cm-item span:last-child{font-family:var(--mono,monospace)}' +
+      '.cm-vacio{margin:0;font-size:12.5px;color:var(--mut,#8f8aa8)}' +
+      '.cm-pie{font-family:var(--mono,monospace);font-size:10px;color:var(--mut,#8f8aa8);letter-spacing:.08em}' +
+      '@media (prefers-reduced-motion:reduce){.cm-num.sube{animation:none}.cm-bar b{transition:none}}';
+    document.head.append(s);
+  };
+
+  const contar = (nodo, hasta) => {
+    const desde = ultimoTotal;
+    ultimoTotal = hasta;
+    if (desde === hasta || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { nodo.firstChild.nodeValue = String(hasta); return; }
+    const t0 = performance.now();
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / 900);
+      const e = 1 - Math.pow(1 - k, 3);
+      nodo.firstChild.nodeValue = String(Math.round(desde + (hasta - desde) * e));
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+    if (hasta > desde) { nodo.classList.remove('sube'); void nodo.offsetWidth; nodo.classList.add('sube'); }
+  };
+
+  const pintar = () => {
+    const der = document.querySelector('#p-tablero .der');
+    if (!der || !datos) return;
+    estilo();
+    const comidas = Array.isArray(datos.comidas) ? datos.comidas : [];
+    const tot = comidas.reduce((a, c) => ({kcal: a.kcal + n0(c.kcal), p: a.p + Number(c.proteina || 0), c: a.c + Number(c.carbos || 0), g: a.g + Number(c.grasa || 0)}), {kcal: 0, p: 0, c: 0, g: 0});
+
+    const card = el('section', 'cm-card' + (abierta ? ' abierta' : ''));
+    card.id = 'cm-card';
+    const cab = el('div', 'cm-cab');
+    cab.append(el('span', null, 'COMIDAS DE HOY'), el('span', null, comidas.length ? comidas.length + (comidas.length === 1 ? ' COMIDA' : ' COMIDAS') : ''));
+    const alternar = () => { abierta = card.classList.toggle('abierta'); };
+    cab.onclick = alternar;
+
+    const top = el('div', 'cm-top');
+    top.onclick = alternar;
+    const num = el('div', 'cm-num', '0');
+    num.append(el('small', null, 'kcal'));
+    const semana = el('div', 'cm-semana');
+    const sem = Array.isArray(datos.semana) ? datos.semana : [];
+    const max = Math.max(1, ...sem.map((d) => n0(d.kcal)));
+    sem.forEach((d, i) => {
+      const it = el('i', i === sem.length - 1 ? 'hoy' : null);
+      const b = el('b');
+      b.style.height = Math.max(2, Math.round(26 * n0(d.kcal) / max)) + 'px';
+      it.title = d.fecha + ': ' + n0(d.kcal) + ' kcal · ' + n0(d.proteina) + ' g proteína';
+      it.append(b, document.createTextNode(letraDia(d.fecha)));
+      semana.append(it);
+    });
+    top.append(num, semana);
+    card.append(cab, top);
+
+    if (!comidas.length) {
+      card.append(el('p', 'cm-vacio', 'Contale a Claude qué comiste (o mandale la foto) y aparece acá.'));
+    } else {
+      const macros = el('div', 'cm-macros');
+      const kTot = Math.max(1, tot.p * 4 + tot.c * 4 + tot.g * 9);
+      const barras = [];
+      [['p', 'Proteína', tot.p, 4], ['c', 'Carbos', tot.c, 4], ['g', 'Grasa', tot.g, 9]].forEach(([k, nombre, gr, f]) => {
+        const fila = el('div', 'cm-m ' + k);
+        const bar = el('div', 'cm-bar');
+        const b = el('b');
+        bar.append(b);
+        barras.push([b, Math.round(100 * gr * f / kTot)]);
+        fila.append(el('span', null, nombre), bar, el('span', null, n0(gr) + ' g'));
+        macros.append(fila);
+      });
+      card.append(macros);
+      requestAnimationFrame(() => requestAnimationFrame(() => barras.forEach(([b, w]) => { b.style.width = w + '%'; })));
+
+      const lista = el('div', 'cm-lista');
+      comidas.forEach((c) => {
+        const caja = el('div', 'cm-comida');
+        if (c.hora || c.momento) caja.append(el('span', 'cm-hora', [c.hora, c.momento].filter(Boolean).join(' · ').toUpperCase()));
+        const cc = el('div', 'cm-comida-cab');
+        cc.append(el('b', null, c.titulo), el('span', null, n0(c.kcal) + ' kcal'));
+        caja.append(cc);
+        (Array.isArray(c.items) ? c.items : []).forEach((x) => {
+          const f = el('div', 'cm-item');
+          f.append(el('span', null, x.n + (x.cant ? ' · ' + x.cant : '')), el('span', null, n0(x.kcal)));
+          caja.append(f);
+        });
+        lista.append(caja);
+      });
+      lista.append(el('span', 'cm-pie', 'Calorías estimadas por Claude · ' + n0(tot.p) + ' g de proteína hoy'));
+      card.append(lista);
+    }
+
+    const vieja = document.getElementById('cm-card');
+    if (vieja) vieja.replaceWith(card);
+    else {
+      const hab = document.getElementById('hab-panel');
+      if (hab) hab.after(card); else der.prepend(card);
+    }
+    contar(num, tot.kcal);
+  };
+
+  const cargar = async () => {
+    const {data, error} = await sb.rpc('mi_dia_comidas_de', {p_fecha: hoyPY()});
+    if (error || !data) return;
+    datos = data;
+    pintar();
+  };
+
+  sb.auth.onAuthStateChange((ev, s) => { if (s) setTimeout(cargar, 400); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+  document.addEventListener('click', (ev) => { if (ev.target && ev.target.id === 'recargar') setTimeout(cargar, 300); });
+  setInterval(() => { if (!document.hidden) cargar(); }, 5 * 60 * 1000);
+  sb.auth.getSession().then(({data}) => { if (data && data.session) cargar(); });
+})();
