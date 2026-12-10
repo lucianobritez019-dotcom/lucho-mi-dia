@@ -34,6 +34,7 @@
   let ordenMan = {}; // orden manual de las tarjetas (clave -> posición), igual en todos los dispositivos
   let hechos = new Set();
   let fecha = hoyPY();
+  let fechaSel = null; // día elegido con el selector (null = hoy)
   let actualizado = null;
 
   const alertar = (t) => { $('estado').textContent = t; };
@@ -200,7 +201,8 @@
     const d = datos || {};
     const n = d.notas || {};
     const g = gdatos() || {};
-    const ya = ahoraHM();
+    const hoyD = hoyPY();
+    const ya = fecha === hoyD ? ahoraHM() : fecha > hoyD ? '00:00' : '23:59';
     const out = [];
     (n.recordatorios || []).forEach((r) => {
       const atras = !r.dias && r.fecha && r.fecha < fecha && !r.cerrada;
@@ -426,7 +428,7 @@
     $('hab-panel').classList.toggle('listo', hh.length > 0 && hh.filter((h) => h.toca === 'si').every(habHecho));
     if (hh.length) $('hab-mini').replaceChildren(...hh.map((h) => itemHab(h, false)));
     const ag = g ? g.agenda || [] : null;
-    if (!ag) vacio($('agenda'), 'Se carga todas las mañanas a las 6:40.');
+    if (!ag) vacio($('agenda'), fecha === hoyPY() ? 'Se carga todas las mañanas a las 6:40.' : 'La agenda solo se carga para hoy.');
     else if (!ag.length) vacio($('agenda'), 'Nada en el calendario para hoy.');
     else {
       const ya = ahoraHM();
@@ -499,6 +501,7 @@
     if (arrastre && arrastre.activo) { redibujarLuego = true; return; }
     const g = gdatos();
     $('fecha-larga').textContent = new Intl.DateTimeFormat('es', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'}).format(new Date(fecha + 'T12:00:00Z'));
+    pintarSelector();
     const h = Number(new Intl.DateTimeFormat('en-GB', {timeZone: ZONA, hour: '2-digit', hour12: false}).format(new Date()));
     $('saludo').textContent = (h < 12 ? 'Buen día' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + ', Lucho';
     $('resumen').hidden = !(g && g.resumen) || vista !== 'hoy';
@@ -513,9 +516,42 @@
     $('estado').textContent = gen + (actualizado ? ' · Actualizado a las ' + hora(actualizado) : '');
   };
 
+  // ---- Selector de fechas: ver lo de otro día (‹ › o tocando la fecha) ----
+  const pintarSelector = () => {
+    const hoy = hoyPY();
+    const otro = fecha !== hoy;
+    $('f-hoy').hidden = !otro;
+    $('fsel').classList.toggle('otro', otro);
+    $('fsel').classList.toggle('futuro', fecha > hoy);
+    $('f-input').value = fecha;
+    document.body.classList.toggle('otro-dia', otro);
+  };
+  const irA = (f) => {
+    if (!f || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
+    fechaSel = f === hoyPY() ? null : f;
+    fecha = f;
+    $('fecha-larga').textContent = '…';
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* nada */ }
+    cargar();
+  };
+  $('f-ant').addEventListener('click', () => irA(sumarDias(fecha, -1)));
+  $('f-sig').addEventListener('click', () => irA(sumarDias(fecha, 1)));
+  $('f-hoy').addEventListener('click', () => irA(hoyPY()));
+  $('f-input').addEventListener('change', () => irA($('f-input').value));
+  $('fecha-larga').addEventListener('click', (ev) => {
+    const i = $('f-input');
+    ev.preventDefault();
+    try { if (i.showPicker) { i.showPicker(); return; } } catch (e) { /* sigue abajo */ }
+    i.focus(); i.click();
+  });
+
+  let pedidoN = 0;
   const cargar = async () => {
-    fecha = hoyPY();
+    if (fechaSel === hoyPY()) fechaSel = null;
+    fecha = fechaSel || hoyPY();
+    const n = ++pedidoN;
     const [{data, error}, orden] = await Promise.all([sb.rpc('mi_dia_hoy', {p_fecha: fecha}), sb.rpc('mi_dia_orden_leer')]);
+    if (n !== pedidoN) return; // ya se pidió otro día
     if (!orden.error && orden.data) ordenMan = orden.data;
     if (error) {
       if (/sin_acceso/.test(error.message || '')) return mostrar('sinacceso');
