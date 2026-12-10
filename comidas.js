@@ -83,7 +83,7 @@
     const card = el('section', 'cm-card' + (abierta ? ' abierta' : ''));
     card.id = 'cm-card';
     const cab = el('div', 'cm-cab');
-    cab.append(el('span', null, 'COMIDAS DE HOY'), el('span', null, comidas.length ? comidas.length + (comidas.length === 1 ? ' COMIDA' : ' COMIDAS') : ''));
+    cab.append(el('span', null, !datos.fecha || datos.fecha === hoyPY() ? 'COMIDAS DE HOY' : 'COMIDAS DEL ' + Number(String(datos.fecha).slice(8, 10)) + '/' + Number(String(datos.fecha).slice(5, 7))), el('span', null, comidas.length ? comidas.length + (comidas.length === 1 ? ' COMIDA' : ' COMIDAS') : ''));
     const alternar = () => { abierta = card.classList.toggle('abierta'); };
     cab.onclick = alternar;
 
@@ -173,7 +173,7 @@
         });
         lista.append(caja);
       });
-      lista.append(el('span', 'cm-pie', 'Calorías estimadas por Claude · ' + n0(tot.p) + ' g de proteína hoy'));
+      lista.append(el('span', 'cm-pie', 'Calorías estimadas por Claude · ' + n0(tot.p) + (datos.fecha && datos.fecha !== hoyPY() ? ' g de proteína ese día' : ' g de proteína hoy')));
       card.append(lista);
     }
 
@@ -188,13 +188,15 @@
     contar(num, tot.kcal);
   };
 
+  let pedida = null;
   const cargar = async () => {
-    const {data, error} = await sb.rpc('mi_dia_comidas_de', {p_fecha: hoyPY()});
-    if (error || !data) return;
+    const {data, error} = await sb.rpc('mi_dia_comidas_de', {p_fecha: (pedida = window.miDiaFecha || hoyPY())});
+    if (error || !data || (data.fecha && data.fecha !== pedida)) return;
     datos = data;
     pintar();
   };
 
+  document.addEventListener('mi-dia-fecha', () => cargar());
   sb.auth.onAuthStateChange((ev, s) => { if (s) setTimeout(cargar, 400); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
   document.addEventListener('click', (ev) => { if (ev.target && ev.target.id === 'recargar') setTimeout(cargar, 300); });

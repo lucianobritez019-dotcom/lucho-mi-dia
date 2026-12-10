@@ -40,12 +40,13 @@
     if (abierto) return;
     abierto = true;
     vibrar(10);
-    const fecha = hoyPY();
+    const fecha = window.miDiaFecha || hoyPY();
+    const esHoyDia = fecha === hoyPY();
     const capa = el('div', 'cr-capa hb');
     const caja = el('section', 'cr-panel');
     caja.setAttribute('role', 'dialog');
     caja.setAttribute('aria-modal', 'true');
-    caja.setAttribute('aria-label', 'Hábitos de hoy');
+    caja.setAttribute('aria-label', esHoyDia ? 'Hábitos de hoy' : 'Hábitos del ' + diaMes(fecha));
     const cab = el('div', 'cr-cab');
     const volver = el('button', 'cr-volver');
     volver.type = 'button';
@@ -205,12 +206,12 @@
     const lista = el('div', 'hb-lista');
     if (!habitos.length) lista.append(el('p', 'hb-vacio', 'No hay hábitos cargados. Pedile a Claude que te agregue uno.'));
     if (hoy.length) {
-      lista.append(el('h3', 'cr-h', 'PARA HOY · tocá para marcar'));
+      lista.append(el('h3', 'cr-h', (esHoyDia ? 'PARA HOY' : 'ESE DÍA') + ' · tocá para marcar'));
       const orden = hoy.slice().sort((a, b) => (hecho(a) ? 1 : 0) - (hecho(b) ? 1 : 0) || (a.toca === 'opcional' ? 1 : 0) - (b.toca === 'opcional' ? 1 : 0));
       orden.forEach((h) => lista.append(tarjeta(h, false)));
     }
     if (noToca.length) {
-      lista.append(el('h3', 'cr-h', 'HOY NO TOCA'));
+      lista.append(el('h3', 'cr-h', esHoyDia ? 'HOY NO TOCA' : 'ESE DÍA NO TOCABA'));
       noToca.forEach((h) => lista.append(tarjeta(h, true)));
     }
     der.append(lista, aviso);

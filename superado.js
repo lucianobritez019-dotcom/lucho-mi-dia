@@ -6,6 +6,7 @@
     {auth: {persistSession: true, autoRefreshToken: false, detectSessionInUrl: false}});
   const hoyPY = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Asuncion'}).format(new Date());
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const dia = () => !window.miDiaFecha || window.miDiaFecha === hoyPY();
   const veces = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',');
 
   const frase = (r) => {
@@ -35,7 +36,7 @@
 
   let datos = null, pedido = null;
   const cargar = () => {
-    if (!pedido) pedido = sb.rpc('mi_dia_minutos_de', {p_fecha: hoyPY()}).then(({data}) => { datos = Array.isArray(data) ? data : []; pedido = null; return datos; });
+    if (!pedido) pedido = sb.rpc('mi_dia_minutos_de', {p_fecha: window.miDiaFecha || hoyPY()}).then(({data}) => { datos = Array.isArray(data) ? data : []; pedido = null; return datos; });
     return pedido;
   };
 
@@ -55,18 +56,18 @@
       if (d.minimo && d.minutos > d.minimo) {
         const r = d.minutos / d.minimo;
         const box = el('span', 'sp-plus');
-        box.append(el('b', null, '⏱ ' + d.minutos + ' min hoy · ' + veces(r) + '× tu mínimo'), el('small', null, frase(r)));
+        box.append(el('b', null, '⏱ ' + d.minutos + (dia() ? ' min hoy · ' : ' min ese día · ') + veces(r) + '× tu mínimo'), el('small', null, frase(r)));
         tx.append(box);
         card.classList.add('sp-supero');
         logros.push(d.nombre + ': ' + d.minutos + ' min (mínimo ' + d.minimo + ')');
       } else {
-        tx.append(el('span', 'sp-min', '⏱ ' + d.minutos + ' min hoy'));
+        tx.append(el('span', 'sp-min', '⏱ ' + d.minutos + (dia() ? ' min hoy' : ' min ese día')));
       }
     });
     const izq = capa.querySelector('.cr-izq');
     if (logros.length && izq && !izq.querySelector('.sp-resumen')) {
       const res = el('div', 'sp-resumen');
-      res.append(el('span', null, '🚀 HOY FUISTE MÁS ALLÁ'));
+      res.append(el('span', null, dia() ? '🚀 HOY FUISTE MÁS ALLÁ' : '🚀 ESE DÍA FUISTE MÁS ALLÁ'));
       logros.forEach((l) => res.append(el('p', null, l)));
       const nota = izq.querySelector('.hb-nota');
       if (nota) nota.before(res); else izq.append(res);
