@@ -425,6 +425,7 @@
     const g = gdatos();
     const hh = habHoy();
     $('hab-panel').hidden = !hh.length || vista === 'hab';
+    { const t = $('hab-panel').querySelector('h3'); if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.textContent = fecha === hoyPY() ? 'Hábitos de hoy' : 'Hábitos del ' + Number(fecha.slice(8, 10)) + '/' + Number(fecha.slice(5, 7)); }
     $('hab-panel').classList.toggle('listo', hh.length > 0 && hh.filter((h) => h.toca === 'si').every(habHecho));
     if (hh.length) $('hab-mini').replaceChildren(...hh.map((h) => itemHab(h, false)));
     const ag = g ? g.agenda || [] : null;
@@ -549,6 +550,10 @@
   const cargar = async () => {
     if (fechaSel === hoyPY()) fechaSel = null;
     fecha = fechaSel || hoyPY();
+    if (window.miDiaFecha !== fecha) {
+      window.miDiaFecha = fecha; // lo leen hábitos, comidas y minutos
+      document.dispatchEvent(new CustomEvent('mi-dia-fecha', {detail: fecha}));
+    }
     const n = ++pedidoN;
     const [{data, error}, orden] = await Promise.all([sb.rpc('mi_dia_hoy', {p_fecha: fecha}), sb.rpc('mi_dia_orden_leer')]);
     if (n !== pedidoN) return; // ya se pidió otro día
