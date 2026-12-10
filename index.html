@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="imagenes.css?v=1">
 <link rel="stylesheet" href="plan.css?v=1">
 <link rel="stylesheet" href="orden.css?v=2">
+<link rel="stylesheet" href="juego.css?v=1">
+<link rel="stylesheet" href="fechas.css?v=1">
 </head>
 <body>
 <div class="fondo" aria-hidden="true"></div>
@@ -66,7 +68,7 @@
 <span class="marca-app">MI DÍA<small class="tag-bes">(modo BES)</small></span>
 <div class="hud-tx">
 <h1 id="saludo">Buen día, Lucho</h1>
-<p class="sub"><span id="fecha-larga">—</span><span class="estado-linea"><span class="punto"></span><span id="estado-sistema">EN LÍNEA</span></span></p>
+<p class="sub"><span class="fsel" id="fsel"><button type="button" class="fsel-b" id="f-ant" aria-label="Día anterior">‹</button><label class="fsel-l" title="Elegir fecha"><span id="fecha-larga">—</span><input type="date" id="f-input" aria-label="Elegir fecha"></label><button type="button" class="fsel-b" id="f-sig" aria-label="Día siguiente">›</button><button type="button" class="fsel-hoy" id="f-hoy" hidden>Hoy</button></span><span class="estado-linea"><span class="punto"></span><span id="estado-sistema">EN LÍNEA</span></span></p>
 </div>
 </div>
 <div class="controles">
@@ -119,13 +121,14 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="privado.js?v=1"></script>
 <script src="imagenes.js?v=1"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script src="cripto.js?v=4"></script>
 <script src="habitos.js?v=1"></script>
 <script src="plan.js?v=1"></script>
 <script src="rh.js?v=1"></script>
-<script src="comidas.js?v=1"></script>
+<script src="comidas.js?v=2"></script>
 <script src="btcprecio.js?v=1"></script>
 <script src="superado.js?v=1"></script>
+<script src="juego.js?v=1"></script>
 </body>
 </html>
