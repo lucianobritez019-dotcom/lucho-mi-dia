@@ -97,8 +97,77 @@
       capa.classList.add('saliendo');
       setTimeout(() => { capa.remove(); document.body.classList.remove('cr-abierto'); }, 220);
     };
-    const esc = (ev) => { if (ev.key === 'Escape') salir(); };
-    const alVolver = () => salir(true);
+    // ---- Detalle de un punto: qué es, cómo aplicarlo y ejemplos (de a 3, ver más / menos) ----
+    let detAbierto = null;
+    const cerrarDet = () => {
+      if (!detAbierto) return;
+      const d = detAbierto;
+      detAbierto = null;
+      d.classList.add('saliendo');
+      setTimeout(() => d.remove(), 200);
+    };
+    const abrirDet = (it, origen) => {
+      if (detAbierto) return;
+      vibrar(8);
+      const det = el('div', 'jg-det');
+      det.setAttribute('role', 'dialog');
+      det.setAttribute('aria-label', it.t || 'Detalle');
+      const cabD = el('div', 'jg-det-cab');
+      const atras = el('button', 'cr-volver');
+      atras.type = 'button';
+      atras.setAttribute('aria-label', 'Volver');
+      atras.innerHTML = volver.innerHTML;
+      const txD = el('div', 'jg-det-tx');
+      txD.append(el('span', 'cr-lbl', (origen || '').toUpperCase()), el('b', null, it.t || ''));
+      cabD.append(atras, txD);
+      const cu = el('div', 'jg-det-cuerpo');
+      if (it.d) cu.append(el('h3', 'cr-h', 'QUÉ ES'), ...String(it.d).split('\n').filter(Boolean).map((p) => el('p', 'jg-det-p', p)));
+      if (it.c && it.c.length) {
+        cu.append(el('h3', 'cr-h', 'CÓMO APLICARLO'));
+        const ul = el('ul', 'jg-items');
+        it.c.forEach((x) => { const li = el('li'); li.append(el('span', 'jg-punto'), el('span', 'jg-t', x)); ul.append(li); });
+        cu.append(ul);
+      }
+      if (it.o) { const o = el('p', 'jg-det-ojo'); o.append(el('b', null, 'Ojo: '), document.createTextNode(it.o)); cu.append(o); }
+      const ej = Array.isArray(it.e) ? it.e : [];
+      if (ej.length) {
+        const PASO = 3;
+        let n = 0;
+        const zona = el('div', 'jg-ej-zona');
+        const lista = el('div', 'jg-ej-lista');
+        const botones = el('div', 'jg-ej-bot');
+        const mas = el('button', 'jg-ej-b', '');
+        const menos = el('button', 'jg-ej-b sec', 'Ver menos');
+        mas.type = menos.type = 'button';
+        const pintarEj = () => {
+          lista.replaceChildren(...ej.slice(0, n).map((x, i) => {
+            const c = el('div', 'jg-ej');
+            c.append(el('span', 'jg-ej-n', String(i + 1)), el('p', null, x));
+            return c;
+          }));
+          const quedan = ej.length - n;
+          mas.hidden = quedan <= 0;
+          mas.textContent = n === 0 ? 'Ver ejemplos (' + ej.length + ')' : 'Ver más ejemplos (' + quedan + ')';
+          menos.hidden = n === 0;
+          menos.textContent = n <= PASO ? 'Ocultar ejemplos' : 'Ver menos';
+        };
+        mas.onclick = () => { n = Math.min(ej.length, n + PASO); pintarEj(); vibrar(6); };
+        menos.onclick = () => { n = n <= PASO ? 0 : n - PASO; pintarEj(); vibrar(6); };
+        botones.append(mas, menos);
+        zona.append(el('h3', 'cr-h', 'EJEMPLOS'), lista, botones);
+        cu.append(zona);
+        pintarEj();
+      }
+      det.append(cabD, cu);
+      caja.append(det);
+      detAbierto = det;
+      try { history.pushState({jgPanel: true, jgDet: true}, ''); } catch (e) { /* sin historial */ }
+      atras.onclick = () => { if (history.state && history.state.jgDet) history.back(); else cerrarDet(); };
+      cu.scrollTop = 0;
+    };
+
+    const esc = (ev) => { if (ev.key === 'Escape') { if (detAbierto) { if (history.state && history.state.jgDet) history.back(); else cerrarDet(); } else salir(); } };
+    const alVolver = () => { if (detAbierto) { cerrarDet(); return; } salir(true); };
     try { history.pushState({jgPanel: true}, ''); } catch (e) { /* sin historial */ }
     window.addEventListener('popstate', alVolver);
     document.addEventListener('keydown', esc);
@@ -149,7 +218,24 @@
       items.forEach((t, i) => {
         const li = el('li', null);
         li.append(el('span', 'jg-punto'), el('span', 'jg-t', typeof t === 'string' ? t : t.t || ''));
-        if (b.check) tildable(li, 'jg:' + clave + ':' + i);
+        const conDet = t && typeof t === 'object' && (t.d || (t.e && t.e.length));
+        if (b.check) {
+          tildable(li, 'jg:' + clave + ':' + i);
+          if (conDet) {
+            const inf = el('button', 'jg-info', 'i');
+            inf.type = 'button';
+            inf.setAttribute('aria-label', 'Ver detalle');
+            inf.onclick = (ev) => { ev.stopPropagation(); abrirDet(t, b.titulo); };
+            li.append(inf);
+          }
+        } else if (conDet) {
+          li.classList.add('jg-abrible');
+          li.tabIndex = 0;
+          li.setAttribute('role', 'button');
+          li.append(el('span', 'jg-flecha', '›'));
+          li.onclick = () => abrirDet(t, b.titulo);
+          li.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirDet(t, b.titulo); } };
+        }
         ul.append(li);
       });
       caja_.append(ul);
