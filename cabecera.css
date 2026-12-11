@@ -1,0 +1,46 @@
+/* Mi día: cabecera prolija en tablet (iPad) y compu */
+
+/* Que la barra de estado del iPad/iPhone (PWA) no tape la cabecera */
+.env{padding-top:max(18px,calc(env(safe-area-inset-top) + 10px))}
+
+/* Controles: todos de la misma altura y siempre pegados a la derecha */
+.controles{margin-left:auto;flex-wrap:nowrap;gap:8px}
+.controles>*{height:40px;min-height:40px;box-sizing:border-box}
+.controles .btn-s{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.controles .switch{padding:0 10px}
+.controles .cr-badge{padding:0 12px;white-space:nowrap}
+.hud-izq{flex:1 1 auto}
+.hud-tx{min-width:0}
+.hud .sub{flex-wrap:nowrap}
+
+/* Tablet apaisada y compus chicas: todo en una sola fila */
+@media (max-width:1400px) and (min-width:601px){
+  .hud{gap:12px;padding:12px 16px 16px}
+  .hud-izq{gap:14px}
+  .marca-app{font-size:17px;letter-spacing:.22em;padding-right:14px}
+  .hud h1{font-size:21px}
+  .hud .sub{gap:10px}
+  .fsel-l{padding:0 6px;letter-spacing:.08em}
+  .hud .estado-linea #estado-sistema{display:none}   /* queda solo el punto verde */
+  .controles{gap:6px}
+  .controles .btn-s{padding:0 11px;letter-spacing:.08em}
+  .cr-badge .cr-b-pct{display:none}
+  .cr-b-val{font-size:14px}
+}
+
+/* Tablet vertical: dos filas ordenadas (saludo arriba, controles abajo a lo ancho) */
+@media (max-width:900px) and (min-width:601px){
+  .hud{flex-wrap:wrap}
+  .hud-izq{flex:1 1 100%}
+  .controles{flex:1 1 100%;justify-content:flex-end;padding-top:10px;border-top:1px solid var(--line)}
+  .controles .cr-badge{margin-right:auto}
+  .hud .estado-linea #estado-sistema{display:inline}
+}
+
+/* Celular: se mantiene como estaba, solo alturas parejas */
+@media (max-width:600px){
+  .controles>*{height:36px;min-height:36px}
+  .controles{margin-left:0;width:100%;flex-wrap:wrap;gap:6px}
+  .controles .cr-badge{flex:1 1 100%;justify-content:center}
+  .controles .btn-s,.controles .switch{flex:1 1 auto}
+}
