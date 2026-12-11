@@ -307,6 +307,9 @@
     meta.append(el('span', 'meta-x racha-h' + (r ? '' : ' cero'), '🔥 ' + r + (r === 1 ? ' día' : ' días')));
     sub.push(meta);
     if (completo) { if (h.detalle) sub.push(h.detalle); sub.push(semanaHab(h)); }
+    if (window.miDiaAfirmaciones && window.miDiaAfirmaciones.esHabito(h)) {
+      sub.push(window.miDiaAfirmaciones.boton(fecha, () => { hechos.add('hab:' + h.id); cargar(); }));
+    }
     const it = item(h.nombre, sub);
     it.classList.add('hab');
     marcable('hab:' + h.id, it);
