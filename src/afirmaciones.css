@@ -39,3 +39,6 @@
 .af-aviso:empty{display:none}
 @media (max-width:600px){.af-t{font-size:18px}.af-item{padding:14px 12px}}
 @media (prefers-reduced-motion:reduce){.af-item,.af-listo.brilla{animation:none}}
+/* En pantallas grandes: una sola columna centrada y con scroll (pisa el grid de cripto.css) */
+.cr-cuerpo.af-cuerpo{display:flex;flex-direction:column;overflow-y:auto;max-width:820px;width:100%;margin:0 auto;padding:22px 24px 0}
+.af-pie{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
