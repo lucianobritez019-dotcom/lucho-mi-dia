@@ -164,6 +164,19 @@
       const tx = el('span', 'hb-tx');
       tx.append(el('b', null, h.nombre));
       if (h.detalle) tx.append(el('small', null, h.detalle));
+      if (window.miDiaAfirmaciones && window.miDiaAfirmaciones.esHabito(h)) {
+        tx.append(window.miDiaAfirmaciones.boton(fecha, () => {
+          if (hecho(h)) return;
+          hechos.add('hab:' + h.id);
+          t.classList.add('hecho');
+          t.setAttribute('aria-pressed', 'true');
+          rs.textContent = '🔥 ' + racha(h);
+          rs.classList.remove('cero');
+          t.querySelector('.hb-semana').replaceWith(semana(h));
+          pintarResumen();
+          cambios = true;
+        }));
+      }
       const meta = el('span', 'hb-meta');
       if (h.toca === 'opcional') meta.append(el('span', 'hb-opc', 'Opcional hoy'));
       if (deshabilitada) meta.append(el('span', 'hb-opc', 'Hoy no toca'));
