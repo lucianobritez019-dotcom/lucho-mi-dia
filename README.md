@@ -20,3 +20,13 @@ También se puede publicar desde GitHub: el contenido de `src/` se sube a la ram
 ## Orden de las tarjetas
 
 Manteniendo apretada una tarjeta (celu, tablet o compu) se puede mover dentro de su grupo. El orden se guarda en Supabase (tabla `mi_dia_orden`, funciones `mi_dia_orden_leer` y `mi_dia_orden_guardar`), así que es el mismo en todos los dispositivos.
+
+## Sin internet
+
+- `sw.js` guarda la app (HTML, JS, CSS y supabase-js) para abrirla sin conexión; siempre prueba la red primero.
+- `offline.js` (se carga antes que todo) guarda la última respuesta de cada lectura y pone en cola lo que se marca sin conexión (`mi_dia_marcar`, cerrar/descartar notas, orden). La cola se manda sola al volver internet.
+
+## Afirmaciones
+
+- El avance se guarda en `mi_dia_hechos` (`af:<turno>:<n>` y `af:<turno>:listo`), así es el mismo en todos los dispositivos.
+- `DOBLE` en `afirmaciones.js` marca los días con dos lecturas (mañana `m` y noche `n`); el hábito `hab:10` se completa con las dos.

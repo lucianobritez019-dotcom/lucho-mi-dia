@@ -2,8 +2,23 @@
 // (en la lista, en el panel "Hábitos de hoy" y en la pantalla grande de hábitos).
 // Las afirmaciones son las de la pantalla Juego (tabla mi_dia_juego, clave "afirmaciones").
 // Al tocar "Listo, las leí" se marca el hábito (hab:10); la base marca también el check del Juego.
+// Lo que va tocando se guarda en Supabase (af:<turno>:<n>), así en el celu sigue donde quedó en la compu.
+// En los días de DOBLE hay dos lecturas (mañana y noche) y el hábito se marca recién con las dos.
 (function () {
   const HAB_ID = 10;
+  // Días con dos lecturas (mañana y noche). El hábito se completa recién con las dos (2/2).
+  const DOBLE = [{desde: '2026-12-14', hasta: '2026-12-20'}];
+  const esDoble = (f) => DOBLE.some((r) => f >= r.desde && f <= r.hasta);
+  const TURNOS = {m: {nombre: 'Mañana', icono: '☀'}, n: {nombre: 'Noche', icono: '🌙'}, d: {nombre: 'Hoy', icono: '✨'}};
+  const turnosDe = (f) => (esDoble(f) ? ['m', 'n'] : ['d']);
+  // Avance guardado en mi_dia_hechos (igual en compu y celu): af:<turno>:<n> por cada afirmación
+  // y af:<turno>:listo al terminar esa lectura.
+  const cItem = (t, i) => 'af:' + t + ':' + i;
+  const cListo = (t) => 'af:' + t + ':listo';
+  const listoT = (hechos, f, t) => hechos.has(cListo(t)) || (!esDoble(f) && hechos.has('hab:' + HAB_ID));
+  const cuenta = (hechos, f) => { const ts = turnosDe(f); return {hechas: ts.filter((t) => listoT(hechos, f, t)).length, total: ts.length}; };
+  const horaPY = () => Number(new Intl.DateTimeFormat('en-GB', {timeZone: 'America/Asuncion', hour: '2-digit', hour12: false}).format(new Date())) % 24;
+  const avisar = (fecha, hechos) => document.dispatchEvent(new CustomEvent('mi-dia-afirmaciones', {detail: {fecha, hechos: [...hechos]}}));
   const sb = window.supabase.createClient('https://xdwfnfsxnuvwwoxzwqne.supabase.co',
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhkd2ZuZnN4bnV2d3dveHp3cW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDQwMTUsImV4cCI6MjA3NDEyMDAxNX0.fBhtfAEEhd5FbfmE4aziLH-1zoHDmVPJWWZ5Lr-d4Mk',
     {auth: {persistSession: true, autoRefreshToken: false, detectSessionInUrl: false}});
@@ -92,15 +107,49 @@
     const items = (d.bloques || []).flatMap((b) => b.items || []).map((t) => (typeof t === 'string' ? t : t.t || '')).filter(Boolean);
     if (!items.length) { cuerpo.replaceChildren(el('p', 'cr-pie', 'Todavía no hay afirmaciones cargadas. Pedile a Claude que las arme.')); return; }
 
-    let hecho = hechos.has('hab:' + HAB_ID) || hechos.has('jg:afirmaciones:dia');
-    const sentidas = new Set();
+    const turnos = turnosDe(fecha);
+    const doble = turnos.length > 1;
+    // Turno inicial: el que toca por la hora; si ese ya está y el otro no, el otro
+    let turno = turnos[0];
+    if (doble) {
+      const esHoy = fecha === hoyPY();
+      turno = esHoy && horaPY() >= 16 ? 'n' : 'm';
+      const otro = turno === 'm' ? 'n' : 'm';
+      if (listoT(hechos, fecha, turno) && !listoT(hechos, fecha, otro)) turno = otro;
+      if (!esHoy && listoT(hechos, fecha, 'm') && !listoT(hechos, fecha, 'n')) turno = 'n';
+    }
+    const habHecho = () => hechos.has('hab:' + HAB_ID);
+    const marcar = async (clave, v) => {
+      if (v) hechos.add(clave); else hechos.delete(clave);
+      const {error: e} = await sb.rpc('mi_dia_marcar', {p_fecha: fecha, p_clave: clave, p_hecho: v});
+      if (e) { if (v) hechos.delete(clave); else hechos.add(clave); aviso.textContent = 'No se pudo guardar: ' + e.message; }
+      return e;
+    };
+
     const nodos = [];
+    // Selector Mañana / Noche (solo en los días de dos lecturas)
+    const tabs = el('div', 'af-turnos');
+    const tabBtns = {};
+    if (doble) {
+      turnos.forEach((t) => {
+        const b = el('button', 'af-turno');
+        b.type = 'button';
+        b.onclick = () => { if (turno !== t) { turno = t; vibrar(8); pintarTodo(); } };
+        tabBtns[t] = b;
+        tabs.append(b);
+      });
+      const finS = DOBLE.find((r) => fecha >= r.desde && fecha <= r.hasta).hasta;
+      nodos.push(tabs, el('p', 'af-doble', 'Esta semana van dos veces por día, mañana y noche, hasta el ' + diaSemana(finS) + ' ' + diaMes(finS) + '.'));
+    }
     if (d.lema) nodos.push(el('p', 'af-lema', d.lema));
     const lista = el('ol', 'af-lista');
+    const lis = [];
+    const sentidas = () => items.filter((_, i) => hechos.has(cItem(turno, i))).length;
     const pintarCnt = () => {
-      cnt.textContent = sentidas.size + '/' + items.length;
-      barraI.style.width = (100 * sentidas.size / items.length) + '%';
-      cnt.classList.toggle('todas', sentidas.size === items.length);
+      const n = sentidas();
+      cnt.textContent = n + '/' + items.length;
+      barraI.style.width = (100 * n / items.length) + '%';
+      cnt.classList.toggle('todas', n === items.length);
     };
     items.forEach((t, i) => {
       const li = el('li', 'af-item');
@@ -109,19 +158,21 @@
       li.style.setProperty('--i', i);
       li.append(el('span', 'af-num', String(i + 1).padStart(2, '0')), el('span', 'af-t', t));
       const tocar = () => {
-        const v = !sentidas.has(i);
-        if (v) sentidas.add(i); else sentidas.delete(i);
+        const clave = cItem(turno, i);
+        const v = !hechos.has(clave);
         li.classList.toggle('sentida', v);
+        marcar(clave, v).then((e) => { if (e) { li.classList.toggle('sentida', !v); pintarCnt(); } });
         if (v) {
           const r = li.getBoundingClientRect();
           chispas(r.left + 26, r.top + r.height / 2, 10, 45);
           vibrar(12);
-          if (sentidas.size === items.length) { vibrar([20, 40, 20]); listo.classList.add('brilla'); }
-        } else vibrar(6);
+          if (sentidas() === items.length) { vibrar([20, 40, 20]); listo.classList.add('brilla'); }
+        } else { vibrar(6); listo.classList.remove('brilla'); }
         pintarCnt();
       };
       li.onclick = tocar;
       li.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tocar(); } };
+      lis.push(li);
       lista.append(li);
     });
     nodos.push(el('p', 'af-ayuda', 'Leé cada una en voz alta y tocala cuando la sientas.'), lista);
@@ -131,35 +182,73 @@
     listo.type = 'button';
     const aviso = el('p', 'af-aviso', '');
     const pintarListo = () => {
-      listo.textContent = hecho ? '✓ Hoy ya las leíste · ¡bien ahí!' : '✓ Listo, las leí';
-      listo.classList.toggle('ya', hecho);
+      const {hechas, total} = cuenta(hechos, fecha);
+      const ya = listoT(hechos, fecha, turno);
+      if (!doble) listo.textContent = ya ? '✓ Hoy ya las leíste · ¡bien ahí!' : '✓ Listo, las leí';
+      else if (hechas === total) listo.textContent = '✓ 2/2 · Mañana y noche hechas · ¡crack!';
+      else if (ya) listo.textContent = '✓ La de la ' + TURNOS[turno].nombre.toLowerCase() + ' ya está · ' + hechas + '/2';
+      else listo.textContent = '✓ Listo, las leí (' + TURNOS[turno].nombre.toLowerCase() + ') · ' + (hechas + 1) + '/2';
+      listo.classList.toggle('ya', ya);
+      listo.classList.toggle('brilla', !ya && sentidas() === items.length);
+    };
+    const pintarTabs = () => {
+      turnos.forEach((t) => {
+        if (!tabBtns[t]) return;
+        const ok = listoT(hechos, fecha, t);
+        tabBtns[t].textContent = TURNOS[t].icono + ' ' + TURNOS[t].nombre + (ok ? ' ✓' : '');
+        tabBtns[t].classList.toggle('activo', t === turno);
+        tabBtns[t].classList.toggle('ok', ok);
+        tabBtns[t].setAttribute('aria-pressed', t === turno ? 'true' : 'false');
+      });
+    };
+    const pintarTodo = () => {
+      lis.forEach((li, i) => li.classList.toggle('sentida', hechos.has(cItem(turno, i))));
+      pintarTabs();
+      pintarCnt();
+      pintarListo();
     };
     listo.onclick = async () => {
-      if (hecho) { salir(); return; }
-      hecho = true;
-      pintarListo();
+      if (listoT(hechos, fecha, turno)) {
+        const otro = turnos.find((t) => !listoT(hechos, fecha, t));
+        if (otro) { turno = otro; pintarTodo(); return; }
+        salir(); return;
+      }
+      const antes = habHecho();
       const r = listo.getBoundingClientRect();
       for (let k = 0; k < 3; k++) setTimeout(() => chispas(r.left + r.width / 2, r.top + r.height / 2, 24, 140), k * 130);
       vibrar([30, 50, 30, 50, 60]);
-      const mas = el('b', 'mas-uno', '+1');
+      const mas = el('b', 'mas-uno', doble ? '+½' : '+1');
       mas.style.left = r.left + r.width / 2 + 'px'; mas.style.top = r.top + 'px';
       document.body.append(mas);
       setTimeout(() => mas.remove(), 1000);
-      const {error: e} = await sb.rpc('mi_dia_marcar', {p_fecha: fecha, p_clave: 'hab:' + HAB_ID, p_hecho: true});
-      if (e) { hecho = false; pintarListo(); aviso.textContent = 'No se pudo guardar: ' + e.message; return; }
-      if (onListo) { try { onListo(true); } catch (x) { /* nada */ } }
-      setTimeout(() => salir(), 900);
+      if (await marcar(cListo(turno), true)) { pintarTodo(); return; }
+      const {hechas, total} = cuenta(hechos, fecha);
+      if (hechas === total && !antes) {
+        if (await marcar('hab:' + HAB_ID, true)) { pintarTodo(); return; }
+        if (onListo) { try { onListo(true); } catch (x) { /* nada */ } }
+      }
+      pintarTodo();
+      avisar(fecha, hechos);
+      setTimeout(() => salir(), hechas === total ? 1100 : 1400);
     };
     pie.append(listo, aviso);
     nodos.push(pie);
-    pintarListo();
-    pintarCnt();
+    pintarTodo();
     cuerpo.replaceChildren(...nodos);
+    // Llevar a la primera que falta en este turno (así se sigue donde quedó)
+    const primera = lis.findIndex((_, i) => !hechos.has(cItem(turno, i)));
+    if (primera > 0 && !listoT(hechos, fecha, turno)) setTimeout(() => lis[primera].scrollIntoView({block: 'center', behavior: 'smooth'}), 450);
   };
 
-  // Botón para poner dentro del hábito
-  const boton = (fecha, onListo) => {
-    const b = el('span', 'af-abrir', '✨ Leer afirmaciones');
+  // Botón para poner dentro del hábito. Con hechos (Set del día) muestra el avance: ☀ ✓ · 🌙 · 1/2
+  const textoBoton = (fecha, hechos) => {
+    if (!hechos || !esDoble(fecha)) return '✨ Leer afirmaciones';
+    const {hechas, total} = cuenta(hechos, fecha);
+    if (hechas === total) return '✨ Afirmaciones · ☀ ✓ 🌙 ✓ · 2/2';
+    return '✨ Leer afirmaciones · ☀' + (listoT(hechos, fecha, 'm') ? ' ✓' : '') + ' 🌙' + (listoT(hechos, fecha, 'n') ? ' ✓' : '') + ' · ' + hechas + '/' + total;
+  };
+  const boton = (fecha, onListo, hechos) => {
+    const b = el('span', 'af-abrir', textoBoton(fecha || window.miDiaFecha || hoyPY(), hechos));
     b.setAttribute('role', 'button');
     b.tabIndex = 0;
     const ir = (ev) => { ev.preventDefault(); ev.stopPropagation(); abrir(fecha, onListo); };
@@ -167,8 +256,18 @@
     b.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') ir(ev); });
     // Que mantener apretado (para reordenar) no arranque desde el botón
     b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    if (hechos) {
+      const f = fecha || window.miDiaFecha || hoyPY();
+      const alCambiar = (ev) => {
+        if (!b.isConnected) { document.removeEventListener('mi-dia-afirmaciones', alCambiar); return; }
+        if (ev.detail.fecha !== f) return;
+        ev.detail.hechos.filter((c) => c.startsWith('af:')).forEach((c) => hechos.add(c));
+        b.textContent = textoBoton(f, hechos);
+      };
+      document.addEventListener('mi-dia-afirmaciones', alCambiar);
+    }
     return b;
   };
 
-  window.miDiaAfirmaciones = {HAB_ID, abrir, boton, esHabito: (h) => h && Number(h.id) === HAB_ID};
+  window.miDiaAfirmaciones = {HAB_ID, abrir, boton, esDoble, cuenta, esHabito: (h) => h && Number(h.id) === HAB_ID};
 })();
