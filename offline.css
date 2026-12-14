@@ -1,0 +1,8 @@
+/* Mi día: aviso de sin internet / marcas por enviar */
+.punto.off{background:#ffb547;box-shadow:0 0 8px #ffb547}
+.off-badge{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;
+  max-width:calc(100vw - 28px);padding:8px 14px;border-radius:999px;font:600 12.5px/1.3 system-ui,sans-serif;letter-spacing:.02em;
+  color:#ffe2b0;background:rgba(32,22,6,.92);border:1px solid rgba(255,181,71,.55);box-shadow:0 6px 24px rgba(0,0,0,.45),0 0 18px rgba(255,181,71,.18);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;text-align:center;animation:offEntra .25s ease-out}
+.off-badge[hidden]{display:none}
+@keyframes offEntra{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}

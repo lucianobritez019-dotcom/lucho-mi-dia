@@ -175,7 +175,7 @@
           t.querySelector('.hb-semana').replaceWith(semana(h));
           pintarResumen();
           cambios = true;
-        }));
+        }, hechos));
       }
       const meta = el('span', 'hb-meta');
       if (h.toca === 'opcional') meta.append(el('span', 'hb-opc', 'Opcional hoy'));

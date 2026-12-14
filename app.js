@@ -3,6 +3,7 @@
   const sb = window.supabase.createClient('https://xdwfnfsxnuvwwoxzwqne.supabase.co',
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhkd2ZuZnN4bnV2d3dveHp3cW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDQwMTUsImV4cCI6MjA3NDEyMDAxNX0.fBhtfAEEhd5FbfmE4aziLH-1zoHDmVPJWWZ5Lr-d4Mk',
     {auth: {flowType: 'implicit', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true}});
+  window.miDiaSb = sb; // lo usa offline.js para renovar la sesión al volver internet
   const ZONA = 'America/Asuncion';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -308,7 +309,7 @@
     sub.push(meta);
     if (completo) { if (h.detalle) sub.push(h.detalle); sub.push(semanaHab(h)); }
     if (window.miDiaAfirmaciones && window.miDiaAfirmaciones.esHabito(h)) {
-      sub.push(window.miDiaAfirmaciones.boton(fecha, () => { hechos.add('hab:' + h.id); cargar(); }));
+      sub.push(window.miDiaAfirmaciones.boton(fecha, () => { hechos.add('hab:' + h.id); cargar(); }, hechos));
     }
     const it = item(h.nombre, sub);
     it.classList.add('hab');
