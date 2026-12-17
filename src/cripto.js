@@ -183,7 +183,7 @@
     tiles.append(
       tile('TENÉS', (b.cantidad || 0).toFixed(5) + ' BTC', nf0.format(Math.round((b.cantidad || 0) * 1e8)) + ' sats'),
       tile('TU PROMEDIO', plano(b.precio_promedio), b.precio_hoy < b.precio_promedio ? 'hoy ' + plano(b.precio_hoy) + ' · oferta' : 'hoy ' + plano(b.precio_hoy), b.precio_hoy < b.precio_promedio ? 'oferta' : ''),
-      tile('HALVING', diasHasta(HALVING) + ' días', 'abril 2028'),
+      tile('PRÓXIMO HALVING', 'Faltan ' + diasHasta(HALVING) + ' días', 'es el 17 de abril de 2028'),
       tile('EN GS', nf1.format(t.valor_gs / 1e6) + ' M', 'lo que vale todo hoy'));
 
     const cant = b.cantidad || 0;
