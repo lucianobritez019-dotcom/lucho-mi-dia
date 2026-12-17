@@ -78,6 +78,7 @@
       '.pt-total-grande{font-family:var(--mono,monospace);font-size:26px;font-weight:700;color:#b9d157;line-height:1.15}.pt-total-grande small{font-size:12px;color:var(--mut,#8f8aa8);font-weight:400;margin-left:6px}' +
       '.pt-flecha{font-family:var(--mono,monospace);font-size:10.5px;letter-spacing:.1em;color:var(--mut,#8f8aa8);white-space:nowrap}.pt-plegable[open] .pt-flecha{visibility:hidden}' +
       '.pt-plegado{display:flex;flex-direction:column;gap:10px;margin-top:10px}' +
+      '.pt-link{cursor:pointer;touch-action:manipulation}.pt-link:active{opacity:.7}' +
       '.pt-zona-mes{display:flex;flex-direction:column;gap:14px;transition:opacity .2s}' +
       '.pt-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}.pt-nav button{width:40px;height:36px;background:rgba(185,209,87,.08);border:1px solid rgba(185,209,87,.45);color:#b9d157;font-size:20px;cursor:pointer;touch-action:manipulation}.pt-nav button:disabled{opacity:.25;cursor:default}' +
       '.pt-bar b{background:#b9d157}' +
@@ -345,18 +346,26 @@
       const btc = ms.find((m) => m.moneda === 'BTC');
       const usdB = ms.find((m) => m.moneda === 'USD');
       const otras = ms.filter((m) => m !== btc && m !== usdB);
-      if (btc) partes.push({n: 'Bitcoin', v: Number(btc.valor) * k, c: .75, d: usd(btc.valor) + ' US$' + (btc.resultado != null ? ' · ' + (btc.resultado < 0 ? '−' : '+') + usd(Math.abs(btc.resultado)) + ' US$ vs. lo que pusiste' : '')});
+      if (btc) partes.push({n: 'Bitcoin', cripto: true, v: Number(btc.valor) * k, c: .75, d: usd(btc.valor) + ' US$' + (btc.resultado != null ? ' · ' + (btc.resultado < 0 ? '−' : '+') + usd(Math.abs(btc.resultado)) + ' US$ vs. lo que pusiste' : '')});
       const vOtras = otras.reduce((a, m) => a + Number(m.valor || 0), 0);
-      if (vOtras) partes.push({n: 'Otras cripto', v: vOtras * k, c: .5, d: otras.map((m) => m.moneda).join(', ') + ' · ' + usd(vOtras) + ' US$'});
-      if (usdB) partes.push({n: 'US$ en Binance', v: Number(usdB.valor) * k, c: .35, d: usd(usdB.valor) + ' US$ sin invertir'});
-      if (!ms.length) partes.push({n: 'Cripto', v: pt.cripto, c: .75, d: usd(datos.cripto.valor) + ' US$'});
+      if (vOtras) partes.push({n: 'Otras cripto', cripto: true, v: vOtras * k, c: .5, d: otras.map((m) => m.moneda).join(', ') + ' · ' + usd(vOtras) + ' US$'});
+      if (usdB) partes.push({n: 'US$ en Binance', cripto: true, v: Number(usdB.valor) * k, c: .35, d: usd(usdB.valor) + ' US$ sin invertir'});
+      if (!ms.length) partes.push({n: 'Cripto', cripto: true, v: pt.cripto, c: .75, d: usd(datos.cripto.valor) + ' US$'});
     }
     const anim = [];
+    // Tocar algo de cripto abre la pantalla de BTC (la de la insignia de arriba)
+    const irACripto = () => {
+      const badge = document.querySelector('.cr-badge');
+      if (!badge) return;
+      p.cerrar();
+      setTimeout(() => badge.click(), 260);
+    };
     partes.forEach((x) => {
-      const f = el('div', 'pt-inv');
+      const f = el('div', 'pt-inv' + (x.cripto ? ' pt-link' : ''));
+      if (x.cripto) { f.setAttribute('role', 'button'); f.tabIndex = 0; f.onclick = irACripto; f.onkeydown = (ev) => { if (ev.key === 'Enter') irACripto(); }; }
       const cab = el('div', 'pt-inv-cab');
       const pct = pt.inversiones ? Math.round(100 * x.v / pt.inversiones) : 0;
-      cab.append(el('span', null, x.n), el('b', null, gs(x.v) + ' · ' + pct + '%'));
+      cab.append(el('span', null, x.n + (x.cripto ? ' ›' : '')), el('b', null, gs(x.v) + ' · ' + pct + '%'));
       const bar = el('div', 'pt-bar'); const b = el('b'); b.style.opacity = x.c; bar.append(b); anim.push([b, pct]);
       f.append(cab, bar, el('small', null, x.d));
       bt.append(f);
