@@ -35,7 +35,7 @@
       '.sa-semana i.hoy b{background:var(--sa);box-shadow:0 0 8px var(--sa)}.sa-semana i.hoy{color:var(--sa)}.sa-semana i.nada b{background:rgba(255,255,255,.08)}' +
       '.sa-fases{display:flex;height:10px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.07)}' +
       '.sa-fases b{display:block;height:100%;width:0;transition:width 1.1s cubic-bezier(.2,.9,.3,1)}' +
-      '.sa-f-deep{background:#5a3dff;box-shadow:0 0 8px #5a3dff}.sa-f-rem{background:var(--sa2)}.sa-f-core{background:#9d8bff}.sa-f-awake{background:#ffb547}' +
+      '.sa-f-deep{background:#5a3dff;box-shadow:0 0 8px #5a3dff}.sa-f-rem{background:#ff4fd8}.sa-f-core{background:#9d8bff}.sa-f-awake{background:#ffb547}' +
       '.sa-ley{display:flex;flex-wrap:wrap;gap:4px 12px;font-family:var(--mono,monospace);font-size:11px;color:var(--mut,#8f8aa8)}' +
       '.sa-ley span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}' +
       '.sa-ley b{color:var(--fg,#e9e6ff);font-weight:600;margin-left:4px}' +
@@ -45,6 +45,12 @@
       '.sa-cor b{color:var(--sa2);font-weight:700}.sa-cor small{color:var(--mut,#8f8aa8);margin-left:3px}' +
       '.sa-vacio{margin:0;font-size:12.5px;color:var(--mut,#8f8aa8)}' +
       '.sa-pie{font-family:var(--mono,monospace);font-size:10px;color:var(--mut,#8f8aa8);letter-spacing:.08em}' +
+      '.sa-card{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s}.sa-card:active{transform:scale(.985)}' +
+      '.sa-entrar{color:var(--sa);opacity:.8}' +
+      '.sa-dias{display:flex;flex-direction:column}' +
+      '.sa-dia{display:grid;grid-template-columns:54px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px dashed var(--line2,rgba(255,255,255,.12));font-family:var(--mono,monospace);font-size:12px}' +
+      '.sa-dia span:first-child{color:var(--mut,#8f8aa8)}.sa-dia span:last-child{color:var(--mut,#8f8aa8);text-align:right}' +
+      '.sa-dia .sa-fases{height:8px}' +
       '@media (prefers-reduced-motion:reduce){.sa-fases b{transition:none}}';
     document.head.append(s);
   };
@@ -110,6 +116,12 @@
       if (d.actualizado_at) card.append(el('span', 'sa-pie', 'ACTUALIZADO ' + (esHoy ? 'A LAS ' : '') + horaPY(d.actualizado_at)));
     }
 
+    card.append(el('span', 'sa-pie sa-entrar', 'TOCÁ PARA VER PROMEDIOS Y GRÁFICOS →'));
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.onclick = abrir;
+    card.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } };
+
     const vieja = document.getElementById('sa-card');
     if (vieja) vieja.replaceWith(card);
     else {
@@ -117,6 +129,118 @@
       if (ref) ref.after(card); else der.prepend(card);
     }
   };
+
+  // ---- pantalla completa ----
+  const FASES = [['deep', 'Profundo', 'profundo', '#5a3dff'], ['rem', 'REM', 'rem', '#ff4fd8'], ['core', 'Núcleo', 'core', '#9d8bff'], ['awake', 'Despierto', 'despierto', '#ffb547']];
+  const barraFases = (d, conLeyenda) => {
+    const f = FASES.map(([k, n, campo, c]) => [k, n, num(d[campo]), c]).filter((x) => x[2]);
+    if (!f.length) return null;
+    const tot = f.reduce((a, x) => a + x[2], 0);
+    const caja = el('div');
+    const bar = el('div', 'sa-fases');
+    f.forEach(([k, n, v]) => { const b = el('b', 'sa-f-' + k); b.title = n + ': ' + hm(v); b.dataset.w = (100 * v / tot).toFixed(1); bar.append(b); });
+    caja.append(bar);
+    if (conLeyenda) {
+      const ley = el('div', 'sa-ley');
+      ley.style.marginTop = '8px';
+      f.forEach(([, n, v, c]) => { const s = el('span', null, n); s.style.setProperty('--c', c); s.append(el('b', null, hm(v) + ' · ' + Math.round(100 * v / tot) + '%')); ley.append(s); });
+      caja.append(ley);
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => bar.querySelectorAll('b').forEach((b) => { b.style.width = b.dataset.w + '%'; })));
+    return caja;
+  };
+  const dato = (etq, valor, unidad, color, extra) => {
+    const d = el('div', 'pa-dato');
+    if (color) d.style.setProperty('--c', color);
+    const b = el('b', null, valor);
+    if (unidad) b.append(el('small', null, unidad));
+    d.append(el('span', null, etq), b);
+    if (extra) d.append(el('i', null, extra));
+    return d;
+  };
+  const fechaTxt = (f) => Number(f.slice(8, 10)) + '/' + Number(f.slice(5, 7));
+
+  let periodo = 7;
+  function abrir() {
+    if (!datos || !window.miDiaPantalla) return;
+    const G = window.miDiaGraf;
+    const fecha = datos.fecha || hoyPY();
+    const esHoy = fecha === hoyPY();
+    const p = window.miDiaPantalla({titulo: 'SALUD', sub: (esHoy ? 'Hoy' : 'Día ' + fechaTxt(fecha)) + ' · Apple Watch', color: '#7c5cff'});
+    const d = datos.dia || {};
+
+    // Hoy: sueño
+    const b1 = el('section', 'pa-bloque');
+    b1.append(el('span', 'pa-lbl', 'SUEÑO ' + (esHoy ? 'DE ANOCHE' : 'DE ESA NOCHE')));
+    b1.append(el('div', 'pa-grande', num(d.sueno_min) ? hm(num(d.sueno_min)) : '—'));
+    const fb = barraFases(d, true);
+    if (fb) b1.append(fb); else b1.append(el('p', 'pa-nota', 'Sin fases de sueño para este día.'));
+    // Hoy: actividad y corazón
+    const g = el('div', 'pa-grilla');
+    g.append(
+      dato('PASOS', num(d.pasos) !== null ? miles(d.pasos) : '—', null, '#2de2c4'),
+      dato('KCAL ACTIVAS', num(d.kcal_activas) !== null ? miles(d.kcal_activas) : '—', null, '#2de2c4'),
+      dato('PULSO REPOSO', num(d.fc_reposo) !== null ? String(Math.round(d.fc_reposo)) : '—', 'lpm', '#ff4fd8'),
+      dato('VFC', num(d.vfc) !== null ? String(Math.round(d.vfc)) : '—', 'ms', '#ff4fd8'));
+    b1.append(g);
+    if (d.actualizado_at) b1.append(el('span', 'sa-pie', 'ACTUALIZADO ' + horaPY(d.actualizado_at)));
+    p.cuerpo.append(b1);
+
+    // Período
+    const zona = el('div');
+    zona.style.cssText = 'display:flex;flex-direction:column;gap:14px';
+    const cab = el('section', 'pa-bloque');
+    const top = el('div', 'pa-top');
+    top.append(el('span', 'pa-lbl', 'PROMEDIOS'), G.periodos(periodo, (n) => { periodo = n; cargarHist(); }));
+    const prom = el('div', 'pa-grilla');
+    const notaProm = el('p', 'pa-nota', 'Cargando…');
+    cab.append(top, prom, notaProm);
+    p.cuerpo.append(cab, zona);
+
+    const bloqueGraf = (titulo, nodo) => { const b = el('section', 'pa-bloque'); b.append(el('span', 'pa-lbl', titulo), nodo); return b; };
+
+    async function cargarHist() {
+      const {data, error} = await sb.rpc('mi_dia_salud_hist', {p_fecha: fecha, p_dias: periodo});
+      if (error || !data || !Array.isArray(data.dias)) { notaProm.textContent = 'No se pudo cargar el historial.'; return; }
+      const dias = data.dias;
+      const conDatos = dias.filter((x) => num(x.sueno_min) !== null || num(x.pasos) !== null).length;
+      // pasos y kcal de hoy todavía no están completos: no cuentan para el promedio
+      const cerrados = esHoy ? dias.slice(0, -1) : dias;
+      const s = G.promedio(dias, (x) => num(x.sueno_min));
+      const pz = G.promedio(cerrados, (x) => num(x.pasos));
+      const k = G.promedio(cerrados, (x) => num(x.kcal_activas));
+      const f = G.promedio(dias, (x) => num(x.fc_reposo));
+      const v = G.promedio(dias, (x) => num(x.vfc));
+      const dp = G.promedio(dias, (x) => num(x.profundo));
+      const rm = G.promedio(dias, (x) => num(x.rem));
+      prom.replaceChildren(
+        dato('SUEÑO', s ? hm(s.prom) : '—', null, '#7c5cff', s ? 'mejor ' + hm(s.max) + ' · peor ' + hm(s.min) : null),
+        dato('PROFUNDO / REM', dp || rm ? (dp ? hm(dp.prom) : '—') + ' / ' + (rm ? hm(rm.prom) : '—') : '—', null, '#ff4fd8'),
+        dato('PASOS', pz ? miles(pz.prom) : '—', null, '#2de2c4', pz ? 'mejor ' + miles(pz.max) : null),
+        dato('KCAL ACTIVAS', k ? miles(k.prom) : '—', null, '#2de2c4'),
+        dato('PULSO REPOSO', f ? String(Math.round(f.prom)) : '—', 'lpm', '#ff4fd8', f ? Math.round(f.min) + '–' + Math.round(f.max) + ' lpm' : null),
+        dato('VFC', v ? String(Math.round(v.prom)) : '—', 'ms', '#ff4fd8', v ? Math.round(v.min) + '–' + Math.round(v.max) + ' ms' : null));
+      notaProm.textContent = conDatos < periodo
+        ? 'Hay datos de ' + conDatos + ' de ' + periodo + ' días. Los promedios se van afinando a medida que el reloj manda más días.' + (esHoy ? ' Pasos y kcal no cuentan hoy porque el día no terminó.' : '')
+        : 'Promedio de los últimos ' + periodo + ' días.' + (esHoy ? ' Pasos y kcal no cuentan hoy porque el día no terminó.' : '');
+
+      const lista = el('div', 'sa-dias');
+      dias.slice().reverse().filter((x) => num(x.sueno_min)).slice(0, 14).forEach((x) => {
+        const fila = el('div', 'sa-dia');
+        fila.append(el('span', null, fechaTxt(x.fecha)), barraFases(x, false) || el('span'), el('span', null, hm(num(x.sueno_min))));
+        lista.append(fila);
+      });
+
+      zona.replaceChildren(
+        bloqueGraf('SUEÑO POR NOCHE', G.barras(dias, (x) => num(x.sueno_min), {color: '#7c5cff', fmt: hm, meta: {valor: 480, txt: '8 h', color: '#2de2c4'}})),
+        bloqueGraf('FASES POR NOCHE', lista.childNodes.length ? lista : el('p', 'pa-nota', 'Todavía no hay noches con fases.')),
+        bloqueGraf('PASOS', G.barras(dias, (x) => num(x.pasos), {color: '#2de2c4', fmt: miles, sinUltimo: esHoy})),
+        bloqueGraf('KCAL ACTIVAS', G.barras(dias, (x) => num(x.kcal_activas), {color: '#2de2c4', fmt: (z) => miles(z) + ' kcal', sinUltimo: esHoy})),
+        bloqueGraf('PULSO EN REPOSO', G.barras(dias, (x) => num(x.fc_reposo), {color: '#ff4fd8', fmt: (z) => Math.round(z) + ' lpm'})),
+        bloqueGraf('VFC', G.barras(dias, (x) => num(x.vfc), {color: '#ff4fd8', fmt: (z) => Math.round(z) + ' ms'})));
+    }
+    cargarHist();
+  }
 
   let pedida = null;
   const cargar = async () => {

@@ -54,6 +54,7 @@
       '.cm-obj-txt b{color:var(--cm);font-weight:700}.cm-obj.pasado .cm-obj-txt b{color:var(--cm2)}' +
       '.cm-dep{display:flex;flex-wrap:wrap;gap:6px}' +
       '.cm-dep span{font-family:var(--mono,monospace);font-size:10.5px;padding:2px 7px;border:1px solid rgba(255,181,71,.5);color:var(--cm2);border-radius:3px;box-shadow:0 0 8px rgba(255,181,71,.18) inset}' +
+      '.cm-card{cursor:pointer;transition:transform .12s}.cm-card:active{transform:scale(.985)}.cm-entrar{color:var(--cm);opacity:.8}' +
       '@media (prefers-reduced-motion:reduce){.cm-num.sube{animation:none}.cm-bar b{transition:none}}';
     document.head.append(s);
   };
@@ -84,11 +85,9 @@
     card.id = 'cm-card';
     const cab = el('div', 'cm-cab');
     cab.append(el('span', null, !datos.fecha || datos.fecha === hoyPY() ? 'COMIDAS DE HOY' : 'COMIDAS DEL ' + Number(String(datos.fecha).slice(8, 10)) + '/' + Number(String(datos.fecha).slice(5, 7))), el('span', null, comidas.length ? comidas.length + (comidas.length === 1 ? ' COMIDA' : ' COMIDAS') : ''));
-    const alternar = () => { abierta = card.classList.toggle('abierta'); };
-    cab.onclick = alternar;
+    const alternar = () => abrir();
 
     const top = el('div', 'cm-top');
-    top.onclick = alternar;
     const obj = datos.objetivo && n0(datos.objetivo.base) ? datos.objetivo : null;
     const dep = Array.isArray(datos.ejercicio) ? datos.ejercicio : [];
     const kDep = dep.reduce((a, d) => a + n0(d.kcal), 0);
@@ -114,7 +113,6 @@
     if (meta) {
       const falta = meta - tot.kcal;
       const caja = el('div', 'cm-obj' + (falta < 0 ? ' pasado' : ''));
-      caja.onclick = alternar;
       const bar = el('div', 'cm-obj-bar');
       const b = el('b');
       bar.append(b);
@@ -179,6 +177,13 @@
 
     requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
 
+    const entrar = el('span', 'cm-pie cm-entrar', 'TOCÁ PARA VER PROMEDIOS Y GRÁFICOS →');
+    card.append(entrar);
+    card.onclick = alternar;
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alternar(); } };
+
     const vieja = document.getElementById('cm-card');
     if (vieja) vieja.replaceWith(card);
     else {
@@ -187,6 +192,115 @@
     }
     contar(num, tot.kcal);
   };
+
+  // ---- pantalla completa ----
+  const fechaTxt = (f) => Number(String(f).slice(8, 10)) + '/' + Number(String(f).slice(5, 7));
+  const miles = (v) => n0(v).toLocaleString('es-PY');
+  const dato = (etq, valor, unidad, color, extra) => {
+    const d = el('div', 'pa-dato');
+    if (color) d.style.setProperty('--c', color);
+    const b = el('b', null, valor);
+    if (unidad) b.append(el('small', null, unidad));
+    d.append(el('span', null, etq), b);
+    if (extra) d.append(el('i', null, extra));
+    return d;
+  };
+  let periodo = 7;
+  function abrir() {
+    if (!datos || !window.miDiaPantalla) return;
+    const G = window.miDiaGraf;
+    const fecha = datos.fecha || hoyPY();
+    const esHoy = fecha === hoyPY();
+    const p = window.miDiaPantalla({titulo: 'COMIDAS', sub: esHoy ? 'Hoy' : 'Día ' + fechaTxt(fecha), color: '#2de2c4'});
+    const comidas = Array.isArray(datos.comidas) ? datos.comidas : [];
+    const tot = comidas.reduce((a, c) => ({kcal: a.kcal + n0(c.kcal), p: a.p + Number(c.proteina || 0), c: a.c + Number(c.carbos || 0), g: a.g + Number(c.grasa || 0)}), {kcal: 0, p: 0, c: 0, g: 0});
+    const obj = datos.objetivo && n0(datos.objetivo.base) ? datos.objetivo : null;
+    const dep = Array.isArray(datos.ejercicio) ? datos.ejercicio : [];
+    const kDep = dep.reduce((a, d) => a + n0(d.kcal), 0);
+    const meta = obj ? n0(obj.base) + kDep : 0;
+
+    // Del día
+    const b1 = el('section', 'pa-bloque');
+    b1.append(el('span', 'pa-lbl', esHoy ? 'HOY' : 'ESE DÍA'));
+    const g = el('div', 'pa-grande', miles(tot.kcal));
+    g.append(el('small', null, meta ? '/ ' + miles(meta) + ' kcal' : 'kcal'));
+    b1.append(g);
+    if (meta) {
+      const falta = meta - tot.kcal;
+      b1.append(el('p', 'pa-nota', falta >= 0 ? 'Te quedan ' + miles(falta) + ' kcal' + (kDep ? ' (base ' + miles(obj.base) + ' + deporte ' + miles(kDep) + ')' : '') : 'Te pasaste ' + miles(-falta) + ' kcal'));
+    }
+    const pObj = obj && n0(obj.proteina) ? n0(obj.proteina) : 0;
+    const gr = el('div', 'pa-grilla');
+    gr.append(
+      dato('PROTEÍNA', String(n0(tot.p)), pObj ? '/ ' + pObj + ' g' : 'g', '#2de2c4', pObj ? (tot.p >= pObj ? 'objetivo cumplido' : 'faltan ' + n0(pObj - tot.p) + ' g') : null),
+      dato('CARBOS', String(n0(tot.c)), 'g', '#7c5cff'),
+      dato('GRASA', String(n0(tot.g)), 'g', '#ffb547'));
+    b1.append(gr);
+    p.cuerpo.append(b1);
+
+    // Lista de comidas
+    const b2 = el('section', 'pa-bloque');
+    b2.append(el('span', 'pa-lbl', comidas.length ? comidas.length + (comidas.length === 1 ? ' COMIDA' : ' COMIDAS') : 'COMIDAS'));
+    if (!comidas.length) b2.append(el('p', 'pa-nota', 'Contale a Claude qué comiste (o mandale la foto) y aparece acá.'));
+    comidas.forEach((c) => {
+      const caja = el('div', 'cm-comida');
+      if (c.hora || c.momento) caja.append(el('span', 'cm-hora', [c.hora, c.momento].filter(Boolean).join(' · ').toUpperCase()));
+      const cc = el('div', 'cm-comida-cab');
+      cc.append(el('b', null, c.titulo), el('span', null, n0(c.kcal) + ' kcal'));
+      caja.append(cc);
+      (Array.isArray(c.items) ? c.items : []).forEach((x) => {
+        const f = el('div', 'cm-item');
+        f.append(el('span', null, x.n + (x.cant ? ' · ' + x.cant : '')), el('span', null, n0(x.kcal) + ' kcal · ' + n0(x.p) + ' g P'));
+        caja.append(f);
+      });
+      if (c.nota) caja.append(el('span', 'cm-hora', c.nota));
+      b2.append(caja);
+    });
+    p.cuerpo.append(b2);
+
+    // Período
+    const cab = el('section', 'pa-bloque');
+    const top = el('div', 'pa-top');
+    top.append(el('span', 'pa-lbl', 'PROMEDIOS'), G.periodos(periodo, (n) => { periodo = n; cargarHist(); }));
+    const prom = el('div', 'pa-grilla');
+    const notaProm = el('p', 'pa-nota', 'Cargando…');
+    cab.append(top, prom, notaProm);
+    const zona = el('div');
+    zona.style.cssText = 'display:flex;flex-direction:column;gap:14px';
+    p.cuerpo.append(cab, zona);
+    const bloqueGraf = (titulo, nodo) => { const b = el('section', 'pa-bloque'); b.append(el('span', 'pa-lbl', titulo), nodo); return b; };
+
+    async function cargarHist() {
+      const {data, error} = await sb.rpc('mi_dia_comidas_hist', {p_fecha: fecha, p_dias: periodo});
+      if (error || !data || !Array.isArray(data.dias)) { notaProm.textContent = 'No se pudo cargar el historial.'; return; }
+      const dias = data.dias;
+      const metaDe = (x) => n0(x.base) + n0(x.deporte);
+      // hoy no cuenta (el día no terminó); días sin comidas anotadas tampoco
+      const cerrados = (esHoy ? dias.slice(0, -1) : dias).filter((x) => n0(x.comidas) > 0);
+      const k = G.promedio(cerrados, (x) => Number(x.kcal));
+      const pr = G.promedio(cerrados, (x) => Number(x.proteina));
+      const ca = G.promedio(cerrados, (x) => Number(x.carbos));
+      const gs = G.promedio(cerrados, (x) => Number(x.grasa));
+      const enMeta = cerrados.filter((x) => metaDe(x) && n0(x.kcal) <= metaDe(x)).length;
+      const conProt = cerrados.filter((x) => n0(x.proteina_obj) && Number(x.proteina) >= n0(x.proteina_obj)).length;
+      const pObjP = cerrados.length ? n0(cerrados[cerrados.length - 1].proteina_obj) : 0;
+      prom.replaceChildren(
+        dato('KCAL POR DÍA', k ? miles(k.prom) : '—', null, '#2de2c4', k ? 'más ' + miles(k.max) + ' · menos ' + miles(k.min) : null),
+        dato('PROTEÍNA', pr ? String(n0(pr.prom)) : '—', 'g', '#2de2c4', pObjP ? 'objetivo ' + pObjP + ' g' : null),
+        dato('CARBOS / GRASA', ca ? n0(ca.prom) + ' / ' + (gs ? n0(gs.prom) : '—') : '—', 'g', '#7c5cff'),
+        dato('DENTRO DE LAS KCAL', cerrados.length ? enMeta + ' de ' + cerrados.length : '—', 'días', '#2de2c4'),
+        dato('LLEGASTE A PROTEÍNA', cerrados.length ? conProt + ' de ' + cerrados.length : '—', 'días', '#ff4fd8'));
+      notaProm.textContent = cerrados.length
+        ? 'Promedio de ' + cerrados.length + (cerrados.length === 1 ? ' día' : ' días') + ' con comidas anotadas' + (esHoy ? ', sin contar hoy porque el día no terminó.' : '.')
+        : 'Todavía no hay días completos para promediar.';
+
+      const ult = dias[dias.length - 1] || {};
+      zona.replaceChildren(
+        bloqueGraf('KCAL POR DÍA', G.barras(dias, (x) => (n0(x.comidas) ? Number(x.kcal) : null), {color: '#2de2c4', fmt: (z) => miles(z) + ' kcal', sinUltimo: esHoy, meta: metaDe(ult) ? {valor: metaDe(ult), txt: 'meta ' + miles(metaDe(ult)), color: '#ffb547'} : null, pasado: (x, v) => metaDe(x) && v > metaDe(x)})),
+        bloqueGraf('PROTEÍNA POR DÍA', G.barras(dias, (x) => (n0(x.comidas) ? Number(x.proteina) : null), {color: '#ff4fd8', fmt: (z) => n0(z) + ' g', sinUltimo: esHoy, meta: n0(ult.proteina_obj) ? {valor: n0(ult.proteina_obj), txt: 'objetivo ' + n0(ult.proteina_obj) + ' g', color: '#2de2c4'} : null})));
+    }
+    cargarHist();
+  }
 
   let pedida = null;
   const cargar = async () => {
