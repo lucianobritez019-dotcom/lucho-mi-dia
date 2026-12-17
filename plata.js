@@ -16,7 +16,8 @@
   // Lo que cobra todos los meses (fechas que dijo Lucho). Sin monto: se muestra como recordatorio.
   const COBROS = [{dia: 24, que: 'Alquiler Santorini', cat: 'alquiler'}, {dia: 30, que: 'Sueldo', cat: 'sueldo'}];
   // Cambio aproximado para mostrar los dólares en guaraníes (el de la última compra de BTC, dic 2026)
-  const CAMBIO = 6410;
+  const CAMBIO_FIJO = 6410;
+  const cambio = () => (datos && datos.cripto && Number(datos.cripto.dolar)) || CAMBIO_FIJO;
   const usd = (v) => Number(v).toLocaleString('es-PY', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const ESTADO = {pendiente: 'Por pagar', estimado: 'Estimado', pensando: 'Pensando'};
 
@@ -80,10 +81,16 @@
     return {movs, prox, kProx, saldo, desde, pend, falta, pensando, libre: saldo === null ? null : saldo - falta, entro, salio, fuera, porCobrar};
   };
 
-  // Caja + dólares (al cambio aproximado) + CDA. No incluye BTC (está en su propia tarjeta).
-  const total = (c) => {
-    const partes = [c.saldo, datos.saldo_usd ? Number(datos.saldo_usd.monto) * CAMBIO : null, datos.cda ? Number(datos.cda.monto) : null].filter((x) => x !== null);
-    return partes.length > 1 ? partes.reduce((a, x) => a + x, 0) : null;
+  // Patrimonio: disponible (caja + dólares − deuda de la tarjeta) e inversiones (CDA + cripto)
+  const patrimonio = (c) => {
+    const caja = c.saldo;
+    const usdGs = datos.saldo_usd ? Number(datos.saldo_usd.monto) * cambio() : null;
+    const deuda = datos.tarjeta ? Number(datos.tarjeta.monto) : null;
+    const cda = datos.cda ? Number(datos.cda.monto) : null;
+    const cripto = datos.cripto && datos.cripto.valor_gs != null ? Number(datos.cripto.valor_gs) : null;
+    const disponible = (caja || 0) + (usdGs || 0) - (deuda || 0);
+    const inversiones = (cda || 0) + (cripto || 0);
+    return {caja, usdGs, deuda, cda, cripto, disponible, inversiones, total: disponible + inversiones};
   };
 
   const pintar = () => {
@@ -113,10 +120,10 @@
     c.prox.forEach((m) => fila(m.concepto.replace(/\s*\(vence[^)]*\)/, '') + ' ' + fechaTxt(m.fecha), '−' + gs(m.monto), 'menos'));
     if (c.prox.length && c.libre !== null) fila('Libre después de eso', gs(c.libre - c.kProx));
     if (c.pensando) fila('En duda', gs(c.pensando));
-    if (datos.saldo_usd) fila('Cuenta en dólares', usd(datos.saldo_usd.monto) + ' US$', 'mas');
-    if (datos.cda) fila('CDA', '≈ ' + gs(datos.cda.monto), 'mas');
-    const tot = total(c);
-    if (tot) fila('Todo lo que tenés', '≈ ' + gs(tot));
+    const pt = patrimonio(c);
+    fila('Disponible (− tarjeta)', '≈ ' + gs(pt.disponible));
+    fila('Inversiones', '≈ ' + gs(pt.inversiones), 'mas');
+    fila('Total', '≈ ' + gs(pt.total));
     c.porCobrar.forEach((x) => fila('Por cobrar ' + fechaTxt(x.fecha), x.que, 'mas'));
     card.append(filas);
     card.append(el('span', 'pl-pie', 'TOCÁ PARA VER LOS MOVIMIENTOS →'));
@@ -163,21 +170,35 @@
     if (c.porCobrar.length) b1.append(el('p', 'pa-nota', 'Todavía por cobrar: ' + c.porCobrar.map((x) => x.que + ' (' + fechaTxt(x.fecha) + ')').join(', ') + '.'));
     p.cuerpo.append(b1);
 
+    const pt = patrimonio(c);
     const bt = el('section', 'pa-bloque');
-    bt.append(el('span', 'pa-lbl', 'LO QUE TENÉS'));
-    const tot = total(c);
-    if (tot) { const g2 = el('div', 'pa-grande', gs(tot)); g2.style.fontSize = 'clamp(28px, 9vw, 44px)'; g2.append(el('small', null, 'Gs aprox.')); bt.append(g2); }
-    const gt = el('div', 'pa-grilla pl-chico');
-    if (c.saldo !== null) gt.append(dato('CAJA DE AHORRO', gs(c.saldo), '#b9d157', 'estimado hoy'));
+    bt.append(el('span', 'pa-lbl', 'TODO LO QUE TENÉS'));
+    const g2 = el('div', 'pa-grande', gs(pt.total));
+    g2.style.fontSize = 'clamp(28px, 9vw, 44px)';
+    g2.append(el('small', null, 'Gs aprox.'));
+    bt.append(g2);
+    const gd = el('div', 'pa-grilla pl-chico');
+    gd.append(dato('DISPONIBLE', gs(pt.disponible), '#b9d157', 'efectivo menos lo que debés de la tarjeta'), dato('INVERSIONES', gs(pt.inversiones), '#9d8bff', 'CDA y cripto'));
+    bt.append(gd);
+    bt.append(el('span', 'pa-lbl', 'DISPONIBLE'));
+    const g3 = el('div', 'pa-grilla pl-chico');
+    if (pt.caja !== null) g3.append(dato('CAJA DE AHORRO', gs(pt.caja), '#b9d157', 'estimado hoy'));
     if (datos.saldo_usd) {
-      const u = Number(datos.saldo_usd.monto);
-      const d = dato('CUENTA EN DÓLARES', usd(u), '#2de2c4', '≈ ' + gs(u * CAMBIO) + ' Gs al cambio de ' + gs(CAMBIO));
+      const d = dato('CUENTA EN DÓLARES', usd(datos.saldo_usd.monto), '#2de2c4', '≈ ' + gs(pt.usdGs) + ' Gs a ' + gs(cambio()));
       d.querySelector('b small').textContent = 'US$';
-      gt.append(d);
+      g3.append(d);
     }
-    if (datos.cda) gt.append(dato('CDA', gs(datos.cda.monto), '#9d8bff', datos.cda.nota || null));
-    bt.append(gt);
-    bt.append(el('p', 'pa-nota', 'No incluye el BTC (tiene su propia tarjeta) ni la deuda de la tarjeta de crédito.'));
+    if (pt.deuda !== null) g3.append(dato('TARJETA (DEUDA)', '−' + gs(pt.deuda), '#ffb547', datos.tarjeta.nota || null));
+    bt.append(g3);
+    bt.append(el('span', 'pa-lbl', 'INVERSIONES'));
+    const g4 = el('div', 'pa-grilla pl-chico');
+    if (pt.cda !== null) g4.append(dato('CDA', gs(pt.cda), '#9d8bff', datos.cda.nota || null));
+    if (pt.cripto !== null) {
+      const d = dato('CRIPTO (BINANCE)', gs(pt.cripto), '#9d8bff', usd(datos.cripto.valor) + ' US$ al ' + fechaTxt(datos.cripto.fecha));
+      g4.append(d);
+    }
+    bt.append(g4);
+    if (pt.inversiones && pt.total) bt.append(el('p', 'pa-nota', Math.round(100 * pt.inversiones / pt.total) + '% de lo que tenés está invertido. Los dólares van a 6.297 o al cambio del día de la tarjeta de cripto.'.replace(' Los dólares van a 6.297 o al cambio del día de la tarjeta de cripto.', ' Dólares al cambio de ' + gs(cambio()) + '.')));
     p.cuerpo.append(bt);
 
     const b2 = el('section', 'pa-bloque');
