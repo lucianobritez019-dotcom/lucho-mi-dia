@@ -14,6 +14,16 @@
   let abierta = false;
   let ultimoTotal = 0;
 
+  // Ejercicio del día para la meta: lo que quemó según el reloj (kcal activas) o lo anotado como deporte,
+  // el mayor de los dos (el reloj ya incluye los entrenamientos, así no se cuenta dos veces).
+  const ejercicio = (d) => {
+    const reg = (Array.isArray(d.ejercicio) ? d.ejercicio : []).reduce((a, x) => a + n0(x.kcal), 0);
+    const act = d.reloj && d.reloj.kcal_activas != null ? n0(d.reloj.kcal_activas) : 0;
+    return act >= reg ? {k: act, fuente: act ? 'reloj' : null, act, reg} : {k: reg, fuente: 'anotado', act, reg};
+  };
+  // Quemadas totales del día según el reloj (en reposo + activas); null si falta la energía en reposo
+  const quemadas = (d) => (d.reloj && d.reloj.kcal_reposo != null ? n0(d.reloj.kcal_reposo) + n0(d.reloj.kcal_activas) : null);
+
   const estilo = () => {
     if (document.getElementById('cm-estilo')) return;
     const s = document.createElement('style');
@@ -54,6 +64,7 @@
       '.cm-obj-txt b{color:var(--cm);font-weight:700}.cm-obj.pasado .cm-obj-txt b{color:var(--cm2)}' +
       '.cm-dep{display:flex;flex-wrap:wrap;gap:6px}' +
       '.cm-dep span{font-family:var(--mono,monospace);font-size:10.5px;padding:2px 7px;border:1px solid rgba(255,181,71,.5);color:var(--cm2);border-radius:3px;box-shadow:0 0 8px rgba(255,181,71,.18) inset}' +
+      '.cm-bal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-family:var(--mono,monospace);font-size:11px;color:var(--mut,#8f8aa8)}.cm-bal b.def{color:var(--cm)}.cm-bal b.sup{color:var(--cm2)}' +
       '.cm-card{cursor:pointer;transition:transform .12s}.cm-card:active{transform:scale(.985)}.cm-entrar{color:var(--cm);opacity:.8}' +
       '@media (prefers-reduced-motion:reduce){.cm-num.sube{animation:none}.cm-bar b{transition:none}}';
     document.head.append(s);
@@ -90,7 +101,8 @@
     const top = el('div', 'cm-top');
     const obj = datos.objetivo && n0(datos.objetivo.base) ? datos.objetivo : null;
     const dep = Array.isArray(datos.ejercicio) ? datos.ejercicio : [];
-    const kDep = dep.reduce((a, d) => a + n0(d.kcal), 0);
+    const ej = ejercicio(datos);
+    const kDep = ej.k;
     const meta = obj ? n0(obj.base) + kDep : 0;
     const miles = (v) => n0(v).toLocaleString('es-PY');
     const num = el('div', 'cm-num', '0');
@@ -125,18 +137,28 @@
         s.title = 'Ganado con deporte';
       }
       const txt = el('div', 'cm-obj-txt');
-      txt.append(el('span', null, 'Base ' + miles(obj.base) + (kDep ? ' + deporte ' + miles(kDep) : '')));
+      txt.append(el('span', null, 'Base ' + miles(obj.base) + (kDep ? (ej.fuente === 'reloj' ? ' + ejercicio ⌚ ' : ' + deporte ') + miles(kDep) : '')));
       const q = el('span');
       if (falta >= 0) { q.append('Te quedan '); q.append(el('b', null, miles(falta))); q.append(' kcal'); }
       else { q.append('Te pasaste '); q.append(el('b', null, miles(-falta))); q.append(' kcal'); }
       txt.append(q);
       caja.append(bar, txt);
-      if (dep.length) {
+      if (dep.length || ej.fuente === 'reloj') {
         const chips = el('div', 'cm-dep');
-        dep.forEach((d) => chips.append(el('span', null, '⚡ ' + d.actividad + ' +' + miles(d.kcal))));
+        if (ej.fuente === 'reloj') chips.append(el('span', null, '⌚ Reloj +' + miles(ej.act) + ' activas'));
+        dep.forEach((d) => chips.append(el('span', null, '⚡ ' + d.actividad + ' ' + miles(d.kcal))));
         caja.append(chips);
       }
       card.append(caja);
+      const qm = quemadas(datos);
+      if (qm) {
+        const bal = tot.kcal - qm;
+        const b = el('div', 'cm-bal');
+        b.append(el('span', null, '🔥 Quemadas ' + miles(qm)), el('span', null, '🍽 Comidas ' + miles(tot.kcal)));
+        const r = el('b', bal <= 0 ? 'def' : 'sup', (bal <= 0 ? 'Déficit ' : 'Superávit ') + miles(Math.abs(bal)));
+        b.append(r);
+        card.append(b);
+      }
     }
 
     if (!comidas.length) {
@@ -216,7 +238,8 @@
     const tot = comidas.reduce((a, c) => ({kcal: a.kcal + n0(c.kcal), p: a.p + Number(c.proteina || 0), c: a.c + Number(c.carbos || 0), g: a.g + Number(c.grasa || 0)}), {kcal: 0, p: 0, c: 0, g: 0});
     const obj = datos.objetivo && n0(datos.objetivo.base) ? datos.objetivo : null;
     const dep = Array.isArray(datos.ejercicio) ? datos.ejercicio : [];
-    const kDep = dep.reduce((a, d) => a + n0(d.kcal), 0);
+    const ej = ejercicio(datos);
+    const kDep = ej.k;
     const meta = obj ? n0(obj.base) + kDep : 0;
 
     // Del día
@@ -227,7 +250,7 @@
     b1.append(g);
     if (meta) {
       const falta = meta - tot.kcal;
-      b1.append(el('p', 'pa-nota', falta >= 0 ? 'Te quedan ' + miles(falta) + ' kcal' + (kDep ? ' (base ' + miles(obj.base) + ' + deporte ' + miles(kDep) + ')' : '') : 'Te pasaste ' + miles(-falta) + ' kcal'));
+      b1.append(el('p', 'pa-nota', falta >= 0 ? 'Te quedan ' + miles(falta) + ' kcal' + (kDep ? ' (base ' + miles(obj.base) + (ej.fuente === 'reloj' ? ' + ejercicio del reloj ' : ' + deporte ') + miles(kDep) + ')' : '') : 'Te pasaste ' + miles(-falta) + ' kcal'));
     }
     const pObj = obj && n0(obj.proteina) ? n0(obj.proteina) : 0;
     const gr = el('div', 'pa-grilla');
@@ -236,6 +259,18 @@
       dato('CARBOS', String(n0(tot.c)), 'g', '#7c5cff'),
       dato('GRASA', String(n0(tot.g)), 'g', '#ffb547'));
     b1.append(gr);
+    const qm = quemadas(datos);
+    if (qm) {
+      const bal = tot.kcal - qm;
+      const g2 = el('div', 'pa-grilla');
+      g2.append(
+        dato('QUEMADAS', miles(qm), 'kcal', '#ffb547', 'reposo ' + miles(datos.reloj.kcal_reposo) + ' + activas ' + miles(datos.reloj.kcal_activas)),
+        dato('CONSUMIDAS', miles(tot.kcal), 'kcal', '#2de2c4'),
+        dato(bal <= 0 ? 'DÉFICIT' : 'SUPERÁVIT', miles(Math.abs(bal)), 'kcal', bal <= 0 ? '#2de2c4' : '#ffb547', esHoy ? 'hasta ahora: el reloj sigue sumando' : null));
+      b1.append(el('span', 'pa-lbl', 'QUEMADAS VS CONSUMIDAS'), g2);
+    } else if (datos.reloj && datos.reloj.kcal_activas != null) {
+      b1.append(el('p', 'pa-nota', 'El reloj marca ' + miles(datos.reloj.kcal_activas) + ' kcal activas. Para ver quemadas vs consumidas falta mandar la energía en reposo desde el Atajo.'));
+    }
     p.cuerpo.append(b1);
 
     // Lista de comidas
@@ -274,7 +309,8 @@
       const {data, error} = await sb.rpc('mi_dia_comidas_hist', {p_fecha: fecha, p_dias: periodo});
       if (error || !data || !Array.isArray(data.dias)) { notaProm.textContent = 'No se pudo cargar el historial.'; return; }
       const dias = data.dias;
-      const metaDe = (x) => n0(x.base) + n0(x.deporte);
+      const metaDe = (x) => n0(x.base) + Math.max(n0(x.deporte), n0(x.kcal_activas));
+      const quemDe = (x) => (x.kcal_reposo != null ? n0(x.kcal_reposo) + n0(x.kcal_activas) : null);
       // hoy no cuenta (el día no terminó); días sin comidas anotadas tampoco
       const cerrados = (esHoy ? dias.slice(0, -1) : dias).filter((x) => n0(x.comidas) > 0);
       const k = G.promedio(cerrados, (x) => Number(x.kcal));
@@ -290,6 +326,11 @@
         dato('CARBOS / GRASA', ca ? n0(ca.prom) + ' / ' + (gs ? n0(gs.prom) : '—') : '—', 'g', '#7c5cff'),
         dato('DENTRO DE LAS KCAL', cerrados.length ? enMeta + ' de ' + cerrados.length : '—', 'días', '#2de2c4'),
         dato('LLEGASTE A PROTEÍNA', cerrados.length ? conProt + ' de ' + cerrados.length : '—', 'días', '#ff4fd8'));
+      const conBal = cerrados.filter((x) => quemDe(x) !== null);
+      if (conBal.length) {
+        const bp = conBal.reduce((a, x) => a + (n0(x.kcal) - quemDe(x)), 0) / conBal.length;
+        prom.append(dato(bp <= 0 ? 'DÉFICIT PROMEDIO' : 'SUPERÁVIT PROMEDIO', miles(Math.abs(bp)), 'kcal/día', bp <= 0 ? '#2de2c4' : '#ffb547', 'en ' + conBal.length + (conBal.length === 1 ? ' día' : ' días') + ' con datos del reloj'));
+      }
       notaProm.textContent = cerrados.length
         ? 'Promedio de ' + cerrados.length + (cerrados.length === 1 ? ' día' : ' días') + ' con comidas anotadas' + (esHoy ? ', sin contar hoy porque el día no terminó.' : '.')
         : 'Todavía no hay días completos para promediar.';
