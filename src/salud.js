@@ -15,6 +15,11 @@
   const hm = (m) => { m = Math.round(m); const h = Math.floor(m / 60); return h ? h + ' h ' + String(m % 60).padStart(2, '0') : (m % 60) + ' min'; };
   const horaPY = (f) => { try { return new Intl.DateTimeFormat('es-PY', {timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false}).format(new Date(f)); } catch (e) { return ''; } };
 
+  const fechaTxt = (f) => Number(String(f).slice(8, 10)) + '/' + Number(String(f).slice(5, 7));
+  const kg = (v) => Number(v).toLocaleString('es-PY', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+  // Objetivo de peso que dijo Lucho (dic 2026): 79–80 kg
+  const OBJ_PESO = [79, 80];
+
   let datos = null;
 
   const estilo = () => {
@@ -51,6 +56,13 @@
       '.sa-dia{display:grid;grid-template-columns:54px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px dashed var(--line2,rgba(255,255,255,.12));font-family:var(--mono,monospace);font-size:12px}' +
       '.sa-dia span:first-child{color:var(--mut,#8f8aa8)}.sa-dia span:last-child{color:var(--mut,#8f8aa8);text-align:right}' +
       '.sa-dia .sa-fases{height:8px}' +
+      '.sa-peso{justify-content:space-between;align-items:baseline}.sa-peso b{color:#ffb547}.sa-peso-d{font-size:11px;color:var(--mut,#8f8aa8)}' +
+      '.sa-lin{width:100%;height:150px;display:block;overflow:visible}' +
+      '.sa-lin text{font-family:var(--mono,monospace);font-size:10px;fill:var(--mut,#8f8aa8)}' +
+      '.sa-lin .l{fill:none;stroke:#ffb547;stroke-width:2.2;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(255,181,71,.6))}' +
+      '.sa-lin .p{fill:#ffb547}.sa-lin .u{fill:#fff;stroke:#ffb547;stroke-width:2}.sa-lin .o{fill:rgba(45,226,196,.12)}.sa-lin .ot{fill:#2de2c4}' +
+      '.sa-pesos{display:flex;flex-direction:column}.sa-pesos div{display:grid;grid-template-columns:48px 62px 1fr;gap:8px;padding:7px 0;border-top:1px dashed var(--line2,rgba(255,255,255,.12));font-size:12px}' +
+      '.sa-pesos span:first-child{font-family:var(--mono,monospace);color:var(--mut,#8f8aa8)}.sa-pesos b{font-family:var(--mono,monospace);color:#ffb547}.sa-pesos small{color:var(--mut,#8f8aa8)}' +
       '@media (prefers-reduced-motion:reduce){.sa-fases b{transition:none}}';
     document.head.append(s);
   };
@@ -116,6 +128,15 @@
       if (d.actualizado_at) card.append(el('span', 'sa-pie', 'ACTUALIZADO ' + (esHoy ? 'A LAS ' : '') + horaPY(d.actualizado_at)));
     }
 
+    const ps = datos.peso && num(datos.peso.kg) !== null ? datos.peso : null;
+    if (ps) {
+      const fila = el('div', 'sa-cor sa-peso');
+      const a = el('span', null, '⚖ Peso '); a.append(el('b', null, kg(ps.kg)), el('small', null, 'kg'));
+      fila.append(a);
+      const dif = num(ps.anterior) !== null ? num(ps.kg) - num(ps.anterior) : null;
+      fila.append(el('span', 'sa-peso-d', (dif !== null && Math.abs(dif) >= 0.05 ? (dif < 0 ? '▼ ' : '▲ ') + kg(Math.abs(dif)) + ' · ' : '') + fechaTxt(ps.fecha)));
+      card.append(fila);
+    }
     card.append(el('span', 'sa-pie sa-entrar', 'TOCÁ PARA VER PROMEDIOS Y GRÁFICOS →'));
     card.setAttribute('role', 'button');
     card.tabIndex = 0;
@@ -158,7 +179,64 @@
     if (extra) d.append(el('i', null, extra));
     return d;
   };
-  const fechaTxt = (f) => Number(f.slice(8, 10)) + '/' + Number(f.slice(5, 7));
+
+  // gráfico de línea del peso (las barras desde cero no muestran diferencias de 1 kg)
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (t, a) => { const e = document.createElementNS(NS, t); Object.entries(a || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+  const lineaPeso = (pesos) => {
+    const W = 320, H = 150, L = 34, R = 8, T = 10, B = 20;
+    const ts = pesos.map((x) => new Date(x.fecha + 'T12:00:00Z').getTime());
+    const vs = pesos.map((x) => Number(x.kg));
+    const lo = Math.floor(Math.min(...vs, OBJ_PESO[0]) - 0.5), hi = Math.ceil(Math.max(...vs, OBJ_PESO[1]) + 0.5);
+    const t0 = Math.min(...ts), t1 = Math.max(...ts, t0 + 864e5);
+    const X = (t) => L + (W - L - R) * (t - t0) / (t1 - t0);
+    const Y = (v) => T + (H - T - B) * (hi - v) / (hi - lo);
+    const s = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, class: 'sa-lin', role: 'img', 'aria-label': 'Peso en el tiempo'});
+    s.append(svgEl('rect', {class: 'o', x: L, y: Y(OBJ_PESO[1]), width: W - L - R, height: Y(OBJ_PESO[0]) - Y(OBJ_PESO[1])}));
+    const ot = svgEl('text', {class: 'ot', x: L + 4, y: Y(OBJ_PESO[0]) - 4, 'text-anchor': 'start'}); ot.textContent = 'objetivo ' + OBJ_PESO[0] + '–' + OBJ_PESO[1];
+    s.append(ot);
+    for (let v = lo; v <= hi; v++) {
+      if ((hi - lo) > 6 && v % 2) continue;
+      const tx = svgEl('text', {x: L - 6, y: Y(v) + 3, 'text-anchor': 'end'}); tx.textContent = v; s.append(tx);
+    }
+    s.append(svgEl('polyline', {class: 'l', points: pesos.map((x, i) => X(ts[i]).toFixed(1) + ',' + Y(vs[i]).toFixed(1)).join(' ')}));
+    pesos.forEach((x, i) => {
+      const c = svgEl('circle', {class: i === pesos.length - 1 ? 'u' : 'p', cx: X(ts[i]), cy: Y(vs[i]), r: i === pesos.length - 1 ? 4.5 : 3});
+      const tt = svgEl('title'); tt.textContent = fechaTxt(x.fecha) + ': ' + kg(x.kg) + ' kg'; c.append(tt);
+      s.append(c);
+    });
+    [0, pesos.length - 1].filter((v, i, a) => a.indexOf(v) === i).forEach((i) => {
+      const tx = svgEl('text', {x: X(ts[i]), y: H - 4, 'text-anchor': i ? 'end' : 'start'}); tx.textContent = fechaTxt(pesos[i].fecha); s.append(tx);
+    });
+    return s;
+  };
+  async function pintarPesos(bp, fecha) {
+    const {data, error} = await sb.rpc('mi_dia_pesos', {p_fecha: fecha, p_dias: 90});
+    const lbl = bp.firstChild;
+    bp.replaceChildren(lbl);
+    if (error || !data) { bp.append(el('p', 'pa-nota', 'No se pudo cargar el peso.')); return; }
+    const pesos = (data.pesos || []).filter((x) => num(x.kg) !== null);
+    if (!pesos.length) { bp.append(el('p', 'pa-nota', 'Todavía no hay pesos anotados. Decile a Claude "hoy pesé 80 kg" y aparece acá.')); return; }
+    const u = pesos[pesos.length - 1], pri = pesos[0];
+    const g = el('div', 'pa-grande', kg(u.kg));
+    g.append(el('small', null, 'kg · ' + fechaTxt(u.fecha)));
+    bp.append(g);
+    const falta = num(u.kg) - OBJ_PESO[1];
+    const dif = pesos.length > 1 ? num(u.kg) - num(pri.kg) : null;
+    const gr = el('div', 'pa-grilla');
+    gr.append(
+      dato('DESDE ' + fechaTxt(pri.fecha), dif === null ? '—' : (dif > 0 ? '+' : dif < 0 ? '−' : '') + kg(Math.abs(dif)), 'kg', dif !== null && dif <= 0 ? '#2de2c4' : '#ffb547'),
+      dato('OBJETIVO', OBJ_PESO[0] + '–' + OBJ_PESO[1], 'kg', '#2de2c4', falta > 0 ? 'faltan ' + kg(falta) + ' kg' : 'estás dentro'));
+    bp.append(gr);
+    if (pesos.length > 1) bp.append(lineaPeso(pesos));
+    const lista = el('div', 'sa-pesos');
+    pesos.slice().reverse().forEach((x) => {
+      const f = el('div');
+      f.append(el('span', null, fechaTxt(x.fecha)), el('b', null, kg(x.kg) + ' kg'), el('small', null, String(x.detalle || '').split(' · ')[0].replace(/^[0-9.,]+\s*kg\s*/i, '')));
+      lista.append(f);
+    });
+    bp.append(lista);
+  }
 
   let periodo = 7;
   function abrir() {
@@ -185,6 +263,13 @@
     b1.append(g);
     if (d.actualizado_at) b1.append(el('span', 'sa-pie', 'ACTUALIZADO ' + horaPY(d.actualizado_at)));
     p.cuerpo.append(b1);
+
+    // Peso (siempre últimos 90 días: se pesa cada tanto, no todos los días)
+    const bp = el('section', 'pa-bloque');
+    bp.style.setProperty('--pa', '#ffb547');
+    bp.append(el('span', 'pa-lbl', 'PESO'), el('p', 'pa-nota', 'Cargando…'));
+    p.cuerpo.append(bp);
+    pintarPesos(bp, fecha);
 
     // Período
     const zona = el('div');
