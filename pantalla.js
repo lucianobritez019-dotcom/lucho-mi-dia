@@ -10,6 +10,9 @@
     const s = document.createElement('style');
     s.id = 'pa-estilo';
     s.textContent =
+      // en compu, cripto.css arma .cr-cuerpo en dos columnas con alto fijo; acá va una sola columna que se scrollea
+      '.cr-panel .cr-cuerpo.pa-cuerpo{display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-width:none;margin:0;padding:18px max(18px,calc((100% - 760px) / 2)) calc(28px + env(safe-area-inset-bottom))}' +
+      '.pa-cuerpo>*{flex:none}' +
       '.pa-bloque{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--line,rgba(255,255,255,.1));border-left:3px solid var(--pa,#7c5cff);background:rgba(255,255,255,.03);animation:cr-sube .35s cubic-bezier(.2,1,.4,1) backwards}' +
       '.pa-bloque:nth-child(2){animation-delay:.04s}.pa-bloque:nth-child(3){animation-delay:.08s}.pa-bloque:nth-child(4){animation-delay:.12s}.pa-bloque:nth-child(n+5){animation-delay:.16s}' +
       '.pa-lbl{font-family:var(--mono,monospace);font-size:11px;letter-spacing:.18em;color:var(--pa,#7c5cff);font-weight:700}' +
@@ -59,7 +62,7 @@
     volver.setAttribute('aria-label', 'Volver');
     volver.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     cab.append(volver, tx);
-    const cuerpo = el('div', 'cr-cuerpo');
+    const cuerpo = el('div', 'cr-cuerpo pa-cuerpo');
     caja.append(cab, cuerpo);
     capa.append(caja);
     document.body.append(capa);

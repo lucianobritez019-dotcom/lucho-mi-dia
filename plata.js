@@ -74,6 +74,13 @@
       '.pt-inv{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px dashed var(--line2,rgba(255,255,255,.12))}' +
       '.pt-inv-cab{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}.pt-inv-cab b{font-family:var(--mono,monospace);font-weight:600}' +
       '.pt-inv small{font-family:var(--mono,monospace);font-size:10.5px;color:var(--mut,#8f8aa8)}' +
+      '.pt-plegable summary{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;list-style:none}.pt-plegable summary::-webkit-details-marker{display:none}' +
+      '.pt-total-grande{font-family:var(--mono,monospace);font-size:26px;font-weight:700;color:#b9d157;line-height:1.15}.pt-total-grande small{font-size:12px;color:var(--mut,#8f8aa8);font-weight:400;margin-left:6px}' +
+      '.pt-flecha{font-family:var(--mono,monospace);font-size:10.5px;letter-spacing:.1em;color:var(--mut,#8f8aa8);white-space:nowrap}.pt-plegable[open] .pt-flecha{visibility:hidden}' +
+      '.pt-plegado{display:flex;flex-direction:column;gap:10px;margin-top:10px}' +
+      '.pt-zona-mes{display:flex;flex-direction:column;gap:14px;transition:opacity .2s}' +
+      '.pt-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}.pt-nav button{width:40px;height:36px;background:rgba(185,209,87,.08);border:1px solid rgba(185,209,87,.45);color:#b9d157;font-size:20px;cursor:pointer;touch-action:manipulation}.pt-nav button:disabled{opacity:.25;cursor:default}' +
+      '.pt-bar b{background:#b9d157}' +
       '.pt-bar{height:7px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}.pt-bar b{display:block;height:100%;width:0;background:#b9d157;border-radius:4px;transition:width 1s cubic-bezier(.2,.9,.3,1)}';
     document.head.append(s);
   };
@@ -180,11 +187,100 @@
     return f;
   };
 
+  // Un mes: lo que entró y salió, separado por cuenta, tarjeta y fuera de la cuenta
+  function pintarMes(zona, zonaMovs, dm, mover) {
+    const movs = (Array.isArray(dm.movimientos) ? dm.movimientos : []).filter((m) => m.estado === 'hecho');
+    const suma = (f) => movs.filter(f).reduce((a, m) => a + Number(m.monto), 0);
+    const entro = suma((m) => m.medio === 'cuenta' && m.tipo === 'ingreso');
+    const pagoTarjeta = suma((m) => m.medio === 'cuenta' && m.tipo === 'gasto' && m.categoria === 'tarjeta');
+    const gastoCuenta = suma((m) => m.medio === 'cuenta' && m.tipo === 'gasto' && m.categoria !== 'tarjeta');
+    const gastoTarjeta = suma((m) => m.medio === 'tarjeta' && m.tipo === 'gasto');
+    const gastoOtro = suma((m) => m.medio !== 'cuenta' && m.medio !== 'tarjeta' && m.tipo === 'gasto');
+    const gastado = gastoCuenta + gastoTarjeta + gastoOtro;
+    const mesN = Number(String(dm.mes).slice(5, 7)) - 1;
+    const anio = String(dm.mes).slice(0, 4);
+    const esActual = String(dm.mes).slice(0, 7) === hoyPY().slice(0, 7);
+
+    const b = el('section', 'pa-bloque');
+    const nav = el('div', 'pt-nav');
+    const ant = el('button', null, '‹'); ant.type = 'button'; ant.setAttribute('aria-label', 'Mes anterior'); ant.onclick = () => mover(-1);
+    const sig = el('button', null, '›'); sig.type = 'button'; sig.setAttribute('aria-label', 'Mes siguiente'); sig.onclick = () => mover(1); sig.disabled = esActual;
+    nav.append(ant, el('span', 'pa-lbl', MESES[mesN] + ' ' + anio), sig);
+    b.append(nav);
+
+    const g1 = el('div', 'pa-grilla pt-chico');
+    g1.append(dato('GASTASTE EN TOTAL', gs(gastado), '#e9e6ff', 'cuenta + tarjeta + fuera de la cuenta'), dato('ENTRÓ', gs(entro), '#b9d157', 'a la caja de ahorro'));
+    b.append(g1);
+    b.append(el('span', 'pa-lbl', 'DE DÓNDE SALIÓ'));
+    const g2 = el('div', 'pa-grilla pt-chico');
+    g2.append(dato('CUENTA', gs(gastoCuenta), '#e9e6ff', 'débitos y transferencias'), dato('TARJETA', gs(gastoTarjeta), '#e9e6ff', gastoTarjeta ? 'consumos del mes' : 'sin cargar todavía'));
+    if (gastoOtro) g2.append(dato('FUERA DE LA CUENTA', gs(gastoOtro), '#e9e6ff', 'no sale en el extracto'));
+    if (pagoTarjeta) g2.append(dato('PAGO DE LA TARJETA', gs(pagoTarjeta), '#8f8aa8', 'consumos de meses anteriores; no se suma al total'));
+    b.append(g2);
+
+    const cats = {};
+    movs.filter((m) => m.tipo === 'gasto' && m.categoria !== 'tarjeta').forEach((m) => { const k = m.categoria || 'otros'; cats[k] = (cats[k] || 0) + Number(m.monto); });
+    const lista = Object.entries(cats).sort((x, y) => y[1] - x[1]);
+    if (lista.length) {
+      b.append(el('span', 'pa-lbl', 'EN QUÉ SE FUE'));
+      const max = lista[0][1];
+      const anim = [];
+      lista.forEach(([k, v]) => {
+        const f = el('div', 'pt-cat');
+        const bar = el('div', 'pt-bar'); const bb = el('b'); bar.append(bb); anim.push([bb, 100 * v / max]);
+        f.append(el('span', null, k), bar, el('span', null, gs(v)));
+        b.append(f);
+      });
+      requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([x, w]) => { x.style.width = w + '%'; })));
+    }
+    if (!gastoTarjeta && esActual) b.append(el('p', 'pa-nota', 'Los consumos de la tarjeta de este mes se cargan cuando le pases el resumen a Claude.'));
+
+    const bm = el('section', 'pa-bloque');
+    const top = el('div', 'pa-top');
+    let filtro = 'todo';
+    const listaMov = el('div');
+    const pintarLista = () => {
+      const ver = movs.filter((m) => filtro === 'todo' || (filtro === 'otro' ? m.medio !== 'cuenta' && m.medio !== 'tarjeta' : m.medio === filtro)).slice().reverse();
+      listaMov.replaceChildren(...(ver.length ? ver.map(movFila) : [el('p', 'pa-nota', 'No hay movimientos.')]));
+    };
+    const seg = el('div', 'cr-seg');
+    [['todo', 'TODO'], ['cuenta', 'CUENTA'], ['tarjeta', 'TARJETA']].forEach(([k, t]) => {
+      const x = el('button', k === filtro ? 'on' : null, t); x.type = 'button';
+      x.onclick = () => { filtro = k; seg.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === x)); pintarLista(); };
+      seg.append(x);
+    });
+    top.append(el('span', 'pa-lbl', 'MOVIMIENTOS'), seg);
+    bm.append(top, listaMov);
+    pintarLista();
+    bm.append(el('p', 'pa-nota', 'Para sumar algo, contale a Claude ("pagué 300 mil de kickboxing") o pasale el extracto.'));
+    zona.replaceChildren(b);
+    zonaMovs.replaceChildren(bm);
+  }
+
   function abrir() {
     if (!datos || !window.miDiaPantalla) return;
     const c = calcular();
     const mesN = Number(String(datos.mes).slice(5, 7)) - 1;
-    const p = window.miDiaPantalla({titulo: 'PLATA', sub: MESES[mesN] + ' · caja de ahorro Itaú', color: '#b9d157'});
+    const p = window.miDiaPantalla({titulo: 'PLATA', sub: 'Al ' + fechaTxt(hoyPY()) + ' · solo vos lo ves', color: '#b9d157'});
+
+    // ---- Por mes: se puede ir para atrás y adelante ----
+    const zonaMes = el('div', 'pt-zona-mes');
+    p.cuerpo.append(zonaMes);
+    const zonaMovs = el('div', 'pt-zona-mes');
+    let mesVista = String(datos.mes).slice(0, 10);
+    const moverMes = async (delta) => {
+      const d = new Date(mesVista + 'T12:00:00Z');
+      d.setUTCMonth(d.getUTCMonth() + delta, 1);
+      const nuevo = d.toISOString().slice(0, 10);
+      if (nuevo.slice(0, 7) > hoyPY().slice(0, 7)) return;
+      zonaMes.style.opacity = '.5';
+      const {data, error} = await sb.rpc('mi_dia_plata_de', {p_mes: nuevo});
+      zonaMes.style.opacity = '';
+      if (error || !data) return;
+      mesVista = nuevo;
+      pintarMes(zonaMes, zonaMovs, data, moverMes);
+    };
+    pintarMes(zonaMes, zonaMovs, datos, moverMes);
 
     const b1 = el('section', 'pa-bloque');
     b1.append(el('span', 'pa-lbl', 'TE QUEDA LIBRE'));
@@ -198,85 +294,6 @@
     if (c.pensando) b1.append(el('p', 'pa-nota', 'Si hacés lo que está en duda (' + c.pend.filter((m) => m.estado === 'pensando').map((m) => m.concepto).join(', ') + '), son ' + gs(c.pensando) + ' menos.'));
     if (c.porCobrar.length) b1.append(el('p', 'pa-nota', 'Todavía por cobrar: ' + c.porCobrar.map((x) => x.que + ' (' + fechaTxt(x.fecha) + ')').join(', ') + '.'));
     p.cuerpo.append(b1);
-
-    const pt = patrimonio(c);
-    const bt = el('section', 'pa-bloque');
-    bt.append(el('span', 'pa-lbl', 'TODO LO QUE TENÉS'));
-    const g2 = el('div', 'pa-grande', gs(pt.total));
-    g2.style.fontSize = 'clamp(28px, 9vw, 44px)';
-    g2.append(el('small', null, 'Gs aprox.'));
-    bt.append(g2);
-    const gd = el('div', 'pa-grilla pt-chico');
-    gd.append(dato('DISPONIBLE', gs(pt.disponible), '#b9d157', 'efectivo menos lo que debés de la tarjeta'), dato('INVERSIONES', gs(pt.inversiones), '#9d8bff', 'CDA y cripto'));
-    bt.append(gd);
-    bt.append(el('span', 'pa-lbl', 'DISPONIBLE'));
-    const g3 = el('div', 'pa-grilla pt-chico');
-    if (pt.caja !== null) g3.append(dato('CAJA DE AHORRO', gs(pt.caja), '#b9d157', 'estimado hoy'));
-    if (datos.saldo_usd) {
-      const d = dato('CUENTA EN DÓLARES', usd(datos.saldo_usd.monto), '#2de2c4', '≈ ' + gs(pt.usdGs) + ' Gs a ' + gs(cambio()));
-      d.querySelector('b small').textContent = 'US$';
-      g3.append(d);
-    }
-    if (pt.deuda !== null) g3.append(dato('TARJETA (DEUDA)', '−' + gs(pt.deuda), '#ffb547', datos.tarjeta.nota || null));
-    bt.append(g3);
-    bt.append(el('span', 'pa-lbl', 'INVERSIONES · ' + gs(pt.inversiones)));
-    const partes = [];
-    if (pt.cda !== null) partes.push({n: 'CDA', v: pt.cda, c: '#9d8bff', d: 'renta fija' + (datos.cda.nota ? ' · ' + datos.cda.nota.replace(/^CDA,?\s*/i, '') : '')});
-    if (pt.cripto !== null) {
-      const ms = Array.isArray(datos.cripto.monedas) ? datos.cripto.monedas : [];
-      const k = cambio();
-      const btc = ms.find((m) => m.moneda === 'BTC');
-      const usdB = ms.find((m) => m.moneda === 'USD');
-      const otras = ms.filter((m) => m !== btc && m !== usdB);
-      if (btc) partes.push({n: 'Bitcoin', v: Number(btc.valor) * k, c: '#ffb547', d: usd(btc.valor) + ' US$' + (btc.resultado != null ? ' · ' + (btc.resultado < 0 ? '−' : '+') + usd(Math.abs(btc.resultado)) + ' US$ vs. lo que pusiste' : '')});
-      const vOtras = otras.reduce((a, m) => a + Number(m.valor || 0), 0);
-      if (vOtras) partes.push({n: 'Otras cripto', v: vOtras * k, c: '#ff4fd8', d: otras.map((m) => m.moneda).join(', ') + ' · ' + usd(vOtras) + ' US$'});
-      if (usdB) partes.push({n: 'US$ en Binance', v: Number(usdB.valor) * k, c: '#2de2c4', d: usd(usdB.valor) + ' US$ sin invertir'});
-      if (!ms.length) partes.push({n: 'Cripto', v: pt.cripto, c: '#ffb547', d: usd(datos.cripto.valor) + ' US$'});
-    }
-    const anim = [];
-    partes.forEach((x) => {
-      const f = el('div', 'pt-inv');
-      const cab = el('div', 'pt-inv-cab');
-      const pct = pt.inversiones ? Math.round(100 * x.v / pt.inversiones) : 0;
-      cab.append(el('span', null, x.n), el('b', null, gs(x.v) + ' · ' + pct + '%'));
-      const bar = el('div', 'pt-bar'); const b = el('b'); b.style.background = x.c; bar.append(b); anim.push([b, pct]);
-      f.append(cab, bar, el('small', null, x.d));
-      bt.append(f);
-    });
-    requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
-    if (datos.cripto && datos.cripto.resultado != null) {
-      const r = Number(datos.cripto.resultado);
-      bt.append(el('p', 'pa-nota', 'Cripto en total: pusiste ' + usd(datos.cripto.costo) + ' US$ y hoy vale ' + usd(datos.cripto.valor) + ' US$ (' + (r < 0 ? '−' : '+') + usd(Math.abs(r)) + ' US$, ' + String(datos.cripto.pct).replace('.', ',') + '%). Al ' + fechaTxt(datos.cripto.fecha) + '.'));
-    }
-    if (pt.inversiones && pt.total) bt.append(el('p', 'pa-nota', Math.round(100 * pt.inversiones / pt.total) + '% de lo que tenés está invertido. Dólares al cambio de ' + gs(cambio()) + '.'));
-    p.cuerpo.append(bt);
-
-    const b2 = el('section', 'pa-bloque');
-    b2.append(el('span', 'pa-lbl', 'EL MES EN LA CUENTA'));
-    const gr = el('div', 'pa-grilla pt-chico');
-    gr.append(dato('ENTRÓ', gs(c.entro), '#2de2c4'), dato('SALIÓ', gs(c.salio), '#ffb547'), dato('NETO', (c.entro - c.salio < 0 ? '−' : '+') + gs(Math.abs(c.entro - c.salio)), c.entro >= c.salio ? '#2de2c4' : '#ffb547'));
-    if (c.fuera) gr.append(dato('FUERA DE LA CUENTA', gs(c.fuera), '#9d8bff', 'no sale en el extracto'));
-    b2.append(gr);
-    // por categoría (gastos hechos, sin el pago de la tarjeta, que es del mes anterior)
-    const cats = {};
-    c.movs.filter((m) => m.tipo === 'gasto' && m.estado === 'hecho' && m.categoria !== 'tarjeta').forEach((m) => { const k = m.categoria || 'otros'; cats[k] = (cats[k] || 0) + Number(m.monto); });
-    const lista = Object.entries(cats).sort((a, b) => b[1] - a[1]);
-    if (lista.length) {
-      b2.append(el('span', 'pa-lbl', 'EN QUÉ SE FUE'));
-      const max = lista[0][1];
-      const anim = [];
-      lista.forEach(([k, v]) => {
-        const f = el('div', 'pt-cat');
-        const bar = el('div', 'pt-bar'); const b = el('b'); bar.append(b); anim.push([b, 100 * v / max]);
-        f.append(el('span', null, k), bar, el('span', null, gs(v)));
-        b2.append(f);
-      });
-      requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
-      const tarjeta = c.movs.filter((m) => m.categoria === 'tarjeta' && m.estado === 'hecho').reduce((a, m) => a + Number(m.monto), 0);
-      if (tarjeta) b2.append(el('p', 'pa-nota', 'Aparte: ' + gs(tarjeta) + ' de pago de la tarjeta (consumos del mes anterior). Los consumos de la tarjeta de este mes todavía no están cargados.'));
-    }
-    p.cuerpo.append(b2);
 
     const aPagar = c.pend.filter((m) => m.estado !== 'pensando').concat(c.prox);
     const enDuda = c.pend.filter((m) => m.estado === 'pensando');
@@ -293,12 +310,68 @@
       p.cuerpo.append(b3);
     }
 
-    const b4 = el('section', 'pa-bloque');
-    b4.append(el('span', 'pa-lbl', 'MOVIMIENTOS'));
-    c.movs.filter((m) => m.estado === 'hecho').slice().reverse().forEach((m) => b4.append(movFila(m)));
-    b4.append(el('p', 'pa-nota', 'Para sumar algo, contale a Claude ("pagué 300 mil de kickboxing") o pasale el extracto.'));
-    p.cuerpo.append(b4);
+
+    const pt = patrimonio(c);
+    const caja = el('details', 'pa-bloque pt-plegable');
+    const sm = el('summary');
+    const smTx = el('div');
+    smTx.append(el('span', 'pa-lbl', 'TODO LO QUE TENÉS'));
+    const g2 = el('div', 'pt-total-grande', gs(pt.total));
+    g2.append(el('small', null, 'Gs aprox.'));
+    smTx.append(g2);
+    sm.append(smTx, el('span', 'pt-flecha', 'VER ▾'));
+    caja.append(sm);
+    const bt = el('div', 'pt-plegado');
+    caja.append(bt);
+    const gd = el('div', 'pa-grilla pt-chico');
+    gd.append(dato('DISPONIBLE', gs(pt.disponible), '#b9d157', 'efectivo menos lo que debés de la tarjeta'), dato('INVERSIONES', gs(pt.inversiones), '#b9d157', 'CDA y cripto'));
+    bt.append(gd);
+    bt.append(el('span', 'pa-lbl', 'DISPONIBLE'));
+    const g3 = el('div', 'pa-grilla pt-chico');
+    if (pt.caja !== null) g3.append(dato('CAJA DE AHORRO', gs(pt.caja), '#e9e6ff', 'estimado hoy'));
+    if (datos.saldo_usd) {
+      const d = dato('CUENTA EN DÓLARES', usd(datos.saldo_usd.monto), '#e9e6ff', '≈ ' + gs(pt.usdGs) + ' Gs a ' + gs(cambio()));
+      d.querySelector('b small').textContent = 'US$';
+      g3.append(d);
+    }
+    if (pt.deuda !== null) g3.append(dato('TARJETA (DEUDA)', '−' + gs(pt.deuda), '#e9e6ff', datos.tarjeta.nota || null));
+    bt.append(g3);
+    bt.append(el('span', 'pa-lbl', 'INVERSIONES · ' + gs(pt.inversiones)));
+    const partes = [];
+    if (pt.cda !== null) partes.push({n: 'CDA', v: pt.cda, c: 1, d: 'renta fija' + (datos.cda.nota ? ' · ' + datos.cda.nota.replace(/^CDA,?\s*/i, '') : '')});
+    if (pt.cripto !== null) {
+      const ms = Array.isArray(datos.cripto.monedas) ? datos.cripto.monedas : [];
+      const k = cambio();
+      const btc = ms.find((m) => m.moneda === 'BTC');
+      const usdB = ms.find((m) => m.moneda === 'USD');
+      const otras = ms.filter((m) => m !== btc && m !== usdB);
+      if (btc) partes.push({n: 'Bitcoin', v: Number(btc.valor) * k, c: .75, d: usd(btc.valor) + ' US$' + (btc.resultado != null ? ' · ' + (btc.resultado < 0 ? '−' : '+') + usd(Math.abs(btc.resultado)) + ' US$ vs. lo que pusiste' : '')});
+      const vOtras = otras.reduce((a, m) => a + Number(m.valor || 0), 0);
+      if (vOtras) partes.push({n: 'Otras cripto', v: vOtras * k, c: .5, d: otras.map((m) => m.moneda).join(', ') + ' · ' + usd(vOtras) + ' US$'});
+      if (usdB) partes.push({n: 'US$ en Binance', v: Number(usdB.valor) * k, c: .35, d: usd(usdB.valor) + ' US$ sin invertir'});
+      if (!ms.length) partes.push({n: 'Cripto', v: pt.cripto, c: .75, d: usd(datos.cripto.valor) + ' US$'});
+    }
+    const anim = [];
+    partes.forEach((x) => {
+      const f = el('div', 'pt-inv');
+      const cab = el('div', 'pt-inv-cab');
+      const pct = pt.inversiones ? Math.round(100 * x.v / pt.inversiones) : 0;
+      cab.append(el('span', null, x.n), el('b', null, gs(x.v) + ' · ' + pct + '%'));
+      const bar = el('div', 'pt-bar'); const b = el('b'); b.style.opacity = x.c; bar.append(b); anim.push([b, pct]);
+      f.append(cab, bar, el('small', null, x.d));
+      bt.append(f);
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
+    if (datos.cripto && datos.cripto.resultado != null) {
+      const r = Number(datos.cripto.resultado);
+      bt.append(el('p', 'pa-nota', 'Cripto en total: pusiste ' + usd(datos.cripto.costo) + ' US$ y hoy vale ' + usd(datos.cripto.valor) + ' US$ (' + (r < 0 ? '−' : '+') + usd(Math.abs(r)) + ' US$, ' + String(datos.cripto.pct).replace('.', ',') + '%). Al ' + fechaTxt(datos.cripto.fecha) + '.'));
+    }
+    if (pt.inversiones && pt.total) bt.append(el('p', 'pa-nota', Math.round(100 * pt.inversiones / pt.total) + '% de lo que tenés está invertido. Dólares al cambio de ' + gs(cambio()) + '.'));
+    p.cuerpo.append(caja);
+
+    p.cuerpo.append(zonaMovs);
   }
+
 
   const cargar = async () => {
     if (!visible()) { datos = null; pintar(); return; }
