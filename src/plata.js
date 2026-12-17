@@ -80,6 +80,12 @@
     return {movs, prox, kProx, saldo, desde, pend, falta, pensando, libre: saldo === null ? null : saldo - falta, entro, salio, fuera, porCobrar};
   };
 
+  // Caja + dólares (al cambio aproximado) + CDA. No incluye BTC (está en su propia tarjeta).
+  const total = (c) => {
+    const partes = [c.saldo, datos.saldo_usd ? Number(datos.saldo_usd.monto) * CAMBIO : null, datos.cda ? Number(datos.cda.monto) : null].filter((x) => x !== null);
+    return partes.length > 1 ? partes.reduce((a, x) => a + x, 0) : null;
+  };
+
   const pintar = () => {
     const der = document.querySelector('#p-tablero .der');
     const vieja = document.getElementById('pl-card');
@@ -108,6 +114,9 @@
     if (c.prox.length && c.libre !== null) fila('Libre después de eso', gs(c.libre - c.kProx));
     if (c.pensando) fila('En duda', gs(c.pensando));
     if (datos.saldo_usd) fila('Cuenta en dólares', usd(datos.saldo_usd.monto) + ' US$', 'mas');
+    if (datos.cda) fila('CDA', '≈ ' + gs(datos.cda.monto), 'mas');
+    const tot = total(c);
+    if (tot) fila('Todo lo que tenés', '≈ ' + gs(tot));
     c.porCobrar.forEach((x) => fila('Por cobrar ' + fechaTxt(x.fecha), x.que, 'mas'));
     card.append(filas);
     card.append(el('span', 'pl-pie', 'TOCÁ PARA VER LOS MOVIMIENTOS →'));
@@ -151,16 +160,25 @@
     if (c.falta) notas.push('menos ' + gs(c.falta) + ' que falta pagar');
     b1.append(el('p', 'pa-nota', notas.join(', ') + '.'));
     if (c.pensando) b1.append(el('p', 'pa-nota', 'Si hacés lo que está en duda (' + c.pend.filter((m) => m.estado === 'pensando').map((m) => m.concepto).join(', ') + '), son ' + gs(c.pensando) + ' menos.'));
-    if (datos.saldo_usd) {
-      const u = Number(datos.saldo_usd.monto);
-      const gu = el('div', 'pa-grilla pl-chico');
-      const d = dato('CUENTA EN DÓLARES', usd(u), '#2de2c4', '≈ ' + gs(u * CAMBIO) + ' Gs al cambio de ' + gs(CAMBIO));
-      d.querySelector('b small').textContent = 'US$';
-      gu.append(d);
-      b1.append(gu);
-    }
     if (c.porCobrar.length) b1.append(el('p', 'pa-nota', 'Todavía por cobrar: ' + c.porCobrar.map((x) => x.que + ' (' + fechaTxt(x.fecha) + ')').join(', ') + '.'));
     p.cuerpo.append(b1);
+
+    const bt = el('section', 'pa-bloque');
+    bt.append(el('span', 'pa-lbl', 'LO QUE TENÉS'));
+    const tot = total(c);
+    if (tot) { const g2 = el('div', 'pa-grande', gs(tot)); g2.style.fontSize = 'clamp(28px, 9vw, 44px)'; g2.append(el('small', null, 'Gs aprox.')); bt.append(g2); }
+    const gt = el('div', 'pa-grilla pl-chico');
+    if (c.saldo !== null) gt.append(dato('CAJA DE AHORRO', gs(c.saldo), '#b9d157', 'estimado hoy'));
+    if (datos.saldo_usd) {
+      const u = Number(datos.saldo_usd.monto);
+      const d = dato('CUENTA EN DÓLARES', usd(u), '#2de2c4', '≈ ' + gs(u * CAMBIO) + ' Gs al cambio de ' + gs(CAMBIO));
+      d.querySelector('b small').textContent = 'US$';
+      gt.append(d);
+    }
+    if (datos.cda) gt.append(dato('CDA', gs(datos.cda.monto), '#9d8bff', datos.cda.nota || null));
+    bt.append(gt);
+    bt.append(el('p', 'pa-nota', 'No incluye el BTC (tiene su propia tarjeta) ni la deuda de la tarjeta de crédito.'));
+    p.cuerpo.append(bt);
 
     const b2 = el('section', 'pa-bloque');
     b2.append(el('span', 'pa-lbl', 'EL MES EN LA CUENTA'));
