@@ -13,6 +13,7 @@
       // en compu, cripto.css arma .cr-cuerpo en dos columnas con alto fijo; acá va una sola columna que se scrollea
       '.cr-panel .cr-cuerpo.pa-cuerpo{display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-width:none;margin:0;padding:18px max(18px,calc((100% - 760px) / 2)) calc(28px + env(safe-area-inset-bottom))}' +
       '.pa-cuerpo>*{flex:none}' +
+      '.cr-panel .bp-chip{cursor:pointer;touch-action:manipulation}.cr-panel .bp-chip:active{transform:scale(.97)}' +
       '.pa-bloque{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--line,rgba(255,255,255,.1));border-left:3px solid var(--pa,#7c5cff);background:rgba(255,255,255,.03);animation:cr-sube .35s cubic-bezier(.2,1,.4,1) backwards}' +
       '.pa-bloque:nth-child(2){animation-delay:.04s}.pa-bloque:nth-child(3){animation-delay:.08s}.pa-bloque:nth-child(4){animation-delay:.12s}.pa-bloque:nth-child(n+5){animation-delay:.16s}' +
       '.pa-lbl{font-family:var(--mono,monospace);font-size:11px;letter-spacing:.18em;color:var(--pa,#7c5cff);font-weight:700}' +
@@ -85,7 +86,15 @@
     window.addEventListener('popstate', alVolver);
     volver.onclick = () => cerrar();
     document.addEventListener('keydown', esc);
-    return {cuerpo, cerrar, sub: (t) => { subEl.textContent = t; }};
+    // El chip "BTC AHORA" (btcprecio.js lo pone en la cabecera de toda pantalla) lleva a la pantalla de BTC
+    cab.addEventListener('click', (ev) => {
+      if (!ev.target.closest || !ev.target.closest('.bp-chip')) return;
+      const badge = document.querySelector('.cr-badge');
+      if (!badge) return;
+      cerrar();
+      setTimeout(() => badge.click(), 260);
+    });
+    return {cuerpo, cab, cerrar, sub: (t) => { subEl.textContent = t; }};
   };
 
   const LETRA = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
