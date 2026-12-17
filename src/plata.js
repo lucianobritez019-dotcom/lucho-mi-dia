@@ -75,7 +75,9 @@
     const mes = String(datos.mes).slice(0, 7);
     const porCobrar = COBROS.filter((c) => !movs.some((m) => m.tipo === 'ingreso' && m.categoria === c.cat && m.estado === 'hecho' && String(m.fecha).slice(0, 7) === mes))
       .map((c) => ({...c, fecha: mes + '-' + String(c.dia).padStart(2, '0')})).filter((c) => c.fecha >= hoy.slice(0, 7) + '-01');
-    return {movs, saldo, desde, pend, falta, pensando, libre: saldo === null ? null : saldo - falta, entro, salio, fuera, porCobrar};
+    const prox = (Array.isArray(datos.proximos) ? datos.proximos : []).filter((m) => m.tipo === 'gasto' && m.estado !== 'pensando');
+    const kProx = prox.reduce((a, m) => a + Number(m.monto), 0);
+    return {movs, prox, kProx, saldo, desde, pend, falta, pensando, libre: saldo === null ? null : saldo - falta, entro, salio, fuera, porCobrar};
   };
 
   const pintar = () => {
@@ -102,7 +104,9 @@
     const fila = (a, b, cls) => { const f = el('div'); f.append(el('span', null, a), el('b', cls || null, b)); filas.append(f); };
     if (c.saldo !== null) fila('Saldo estimado hoy', gs(c.saldo));
     if (c.falta) fila('Falta pagar', '−' + gs(c.falta), 'menos');
-    if (c.pensando) fila('Pensando', gs(c.pensando));
+    c.prox.forEach((m) => fila(m.concepto.replace(/\s*\(vence[^)]*\)/, '') + ' ' + fechaTxt(m.fecha), '−' + gs(m.monto), 'menos'));
+    if (c.prox.length && c.libre !== null) fila('Libre después de eso', gs(c.libre - c.kProx));
+    if (c.pensando) fila('En duda', gs(c.pensando));
     if (datos.saldo_usd) fila('Cuenta en dólares', usd(datos.saldo_usd.monto) + ' US$', 'mas');
     c.porCobrar.forEach((x) => fila('Por cobrar ' + fechaTxt(x.fecha), x.que, 'mas'));
     card.append(filas);
@@ -189,6 +193,14 @@
       b3.append(el('span', 'pa-lbl', 'FALTA PAGAR'));
       c.pend.forEach((m) => b3.append(movFila(m)));
       p.cuerpo.append(b3);
+    }
+
+    if (c.prox.length) {
+      const b5 = el('section', 'pa-bloque');
+      b5.append(el('span', 'pa-lbl', 'A PRINCIPIOS DEL MES QUE VIENE'));
+      c.prox.forEach((m) => b5.append(movFila(m)));
+      if (c.libre !== null) b5.append(el('p', 'pa-nota', 'Si lo pagás con lo de este mes, te quedan libres ' + gs(c.libre - c.kProx) + ' Gs, más el sueldo del 30.'));
+      p.cuerpo.append(b5);
     }
 
     const b4 = el('section', 'pa-bloque');
