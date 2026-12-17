@@ -15,6 +15,9 @@
   const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
   // Lo que cobra todos los meses (fechas que dijo Lucho). Sin monto: se muestra como recordatorio.
   const COBROS = [{dia: 24, que: 'Alquiler Santorini', cat: 'alquiler'}, {dia: 30, que: 'Sueldo', cat: 'sueldo'}];
+  // Cambio aproximado para mostrar los dólares en guaraníes (el de la última compra de BTC, dic 2026)
+  const CAMBIO = 6410;
+  const usd = (v) => Number(v).toLocaleString('es-PY', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const ESTADO = {pendiente: 'Por pagar', estimado: 'Estimado', pensando: 'Pensando'};
 
   let datos = null;
@@ -99,7 +102,8 @@
     const fila = (a, b, cls) => { const f = el('div'); f.append(el('span', null, a), el('b', cls || null, b)); filas.append(f); };
     if (c.saldo !== null) fila('Saldo estimado hoy', gs(c.saldo));
     if (c.falta) fila('Falta pagar', '−' + gs(c.falta), 'menos');
-    if (c.pensando) fila('Pensando (golf…)', gs(c.pensando));
+    if (c.pensando) fila('Pensando', gs(c.pensando));
+    if (datos.saldo_usd) fila('Cuenta en dólares', usd(datos.saldo_usd.monto) + ' US$', 'mas');
     c.porCobrar.forEach((x) => fila('Por cobrar ' + fechaTxt(x.fecha), x.que, 'mas'));
     card.append(filas);
     card.append(el('span', 'pl-pie', 'TOCÁ PARA VER LOS MOVIMIENTOS →'));
@@ -142,7 +146,15 @@
     if (c.saldo !== null) notas.push('Saldo estimado hoy ' + gs(c.saldo) + ' (partiendo de lo que tenías el ' + fechaTxt(c.desde) + ' más lo que entró y salió después)');
     if (c.falta) notas.push('menos ' + gs(c.falta) + ' que falta pagar');
     b1.append(el('p', 'pa-nota', notas.join(', ') + '.'));
-    if (c.pensando) b1.append(el('p', 'pa-nota', 'Si hacés lo que estás pensando (' + c.pend.filter((m) => m.estado === 'pensando').map((m) => m.concepto).join(', ') + '), son ' + gs(c.pensando) + ' menos.'));
+    if (c.pensando) b1.append(el('p', 'pa-nota', 'Si hacés lo que está en duda (' + c.pend.filter((m) => m.estado === 'pensando').map((m) => m.concepto).join(', ') + '), son ' + gs(c.pensando) + ' menos.'));
+    if (datos.saldo_usd) {
+      const u = Number(datos.saldo_usd.monto);
+      const gu = el('div', 'pa-grilla pl-chico');
+      const d = dato('CUENTA EN DÓLARES', usd(u), '#2de2c4', '≈ ' + gs(u * CAMBIO) + ' Gs al cambio de ' + gs(CAMBIO));
+      d.querySelector('b small').textContent = 'US$';
+      gu.append(d);
+      b1.append(gu);
+    }
     if (c.porCobrar.length) b1.append(el('p', 'pa-nota', 'Todavía por cobrar: ' + c.porCobrar.map((x) => x.que + ' (' + fechaTxt(x.fecha) + ')').join(', ') + '.'));
     p.cuerpo.append(b1);
 
