@@ -70,6 +70,10 @@
       '.pt-cat{display:grid;grid-template-columns:92px 1fr 96px;gap:8px;align-items:center;font-family:var(--mono,monospace);font-size:11.5px}' +
       '.pt-cat span:first-child{color:var(--mut,#8f8aa8);text-transform:capitalize}.pt-cat span:last-child{text-align:right}' +
       '.pt-chico .pa-dato b{font-size:17px}' +
+      '.pt-total{font-family:var(--mono,monospace);color:#ffb547;font-size:15px}' +
+      '.pt-inv{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px dashed var(--line2,rgba(255,255,255,.12))}' +
+      '.pt-inv-cab{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}.pt-inv-cab b{font-family:var(--mono,monospace);font-weight:600}' +
+      '.pt-inv small{font-family:var(--mono,monospace);font-size:10.5px;color:var(--mut,#8f8aa8)}' +
       '.pt-bar{height:7px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}.pt-bar b{display:block;height:100%;width:0;background:#b9d157;border-radius:4px;transition:width 1s cubic-bezier(.2,.9,.3,1)}';
     document.head.append(s);
   };
@@ -100,7 +104,8 @@
       .map((c) => ({...c, fecha: mes + '-' + String(c.dia).padStart(2, '0')})).filter((c) => c.fecha >= hoy.slice(0, 7) + '-01');
     const prox = (Array.isArray(datos.proximos) ? datos.proximos : []).filter((m) => m.tipo === 'gasto' && m.estado !== 'pensando');
     const kProx = prox.reduce((a, m) => a + Number(m.monto), 0);
-    return {movs, prox, kProx, saldo, desde, pend, falta, pensando, libre: saldo === null ? null : saldo - falta, entro, salio, fuera, porCobrar};
+    const faltaTot = falta + kProx;
+    return {movs, prox, kProx, saldo, desde, pend, falta: faltaTot, faltaMes: falta, pensando, libre: saldo === null ? null : saldo - faltaTot, entro, salio, fuera, porCobrar};
   };
 
   // Patrimonio: disponible (caja + dólares − deuda de la tarjeta) e inversiones (CDA + cripto)
@@ -142,8 +147,7 @@
     const fila = (a, b, cls) => { const f = el('div'); f.append(el('span', null, a), el('b', cls || null, b)); filas.append(f); };
     if (c.saldo !== null) fila('Saldo estimado hoy', gs(c.saldo));
     if (c.falta) fila('Falta pagar', '−' + gs(c.falta), 'menos');
-    c.prox.forEach((m) => fila(m.concepto.replace(/\s*\(vence[^)]*\)/, '') + ' ' + fechaTxt(m.fecha), '−' + gs(m.monto), 'menos'));
-    if (c.prox.length && c.libre !== null) fila('Libre después de eso', gs(c.libre - c.kProx));
+    c.prox.forEach((m) => fila('· incluye ' + (m.categoria === 'tarjeta' ? 'tarjeta' : m.concepto.toLowerCase()) + ' ' + fechaTxt(m.fecha), gs(m.monto)));
     if (c.pensando) fila('En duda', gs(c.pensando));
     const pt = patrimonio(c);
     fila('Disponible (− tarjeta)', '≈ ' + gs(pt.disponible));
@@ -169,7 +173,7 @@
   const movFila = (m) => {
     const f = el('div', 'pt-mov');
     const tx = el('span', null, m.concepto);
-    if (m.estado !== 'hecho') tx.append(el('span', 'pt-tag', ESTADO[m.estado] || m.estado));
+    if (m.estado !== 'hecho') tx.append(el('span', 'pt-tag', m.categoria === 'tarjeta' ? 'Vence ' + fechaTxt(m.fecha) : (ESTADO[m.estado] || m.estado)));
     if (m.medio === 'otro' || m.medio === 'tarjeta') tx.append(el('span', 'pt-tag', m.medio === 'tarjeta' ? 'Tarjeta' : 'Fuera de la cuenta'));
     if (m.nota) tx.append(el('small', null, m.nota));
     f.append(el('span', null, fechaTxt(m.fecha)), tx, el('b', m.tipo, (m.tipo === 'ingreso' ? '+' : '−') + gs(m.monto)));
@@ -189,7 +193,7 @@
     b1.append(g);
     const notas = [];
     if (c.saldo !== null) notas.push('Saldo estimado hoy ' + gs(c.saldo) + ' (partiendo de lo que tenías el ' + fechaTxt(c.desde) + ' más lo que entró y salió después)');
-    if (c.falta) notas.push('menos ' + gs(c.falta) + ' que falta pagar');
+    if (c.falta) notas.push('menos ' + gs(c.falta) + ' que falta pagar' + (c.kProx ? ' (incluye la tarjeta)' : ''));
     b1.append(el('p', 'pa-nota', notas.join(', ') + '.'));
     if (c.pensando) b1.append(el('p', 'pa-nota', 'Si hacés lo que está en duda (' + c.pend.filter((m) => m.estado === 'pensando').map((m) => m.concepto).join(', ') + '), son ' + gs(c.pensando) + ' menos.'));
     if (c.porCobrar.length) b1.append(el('p', 'pa-nota', 'Todavía por cobrar: ' + c.porCobrar.map((x) => x.que + ' (' + fechaTxt(x.fecha) + ')').join(', ') + '.'));
@@ -215,15 +219,37 @@
     }
     if (pt.deuda !== null) g3.append(dato('TARJETA (DEUDA)', '−' + gs(pt.deuda), '#ffb547', datos.tarjeta.nota || null));
     bt.append(g3);
-    bt.append(el('span', 'pa-lbl', 'INVERSIONES'));
-    const g4 = el('div', 'pa-grilla pt-chico');
-    if (pt.cda !== null) g4.append(dato('CDA', gs(pt.cda), '#9d8bff', datos.cda.nota || null));
+    bt.append(el('span', 'pa-lbl', 'INVERSIONES · ' + gs(pt.inversiones)));
+    const partes = [];
+    if (pt.cda !== null) partes.push({n: 'CDA', v: pt.cda, c: '#9d8bff', d: 'renta fija' + (datos.cda.nota ? ' · ' + datos.cda.nota.replace(/^CDA,?\s*/i, '') : '')});
     if (pt.cripto !== null) {
-      const d = dato('CRIPTO (BINANCE)', gs(pt.cripto), '#9d8bff', usd(datos.cripto.valor) + ' US$ al ' + fechaTxt(datos.cripto.fecha));
-      g4.append(d);
+      const ms = Array.isArray(datos.cripto.monedas) ? datos.cripto.monedas : [];
+      const k = cambio();
+      const btc = ms.find((m) => m.moneda === 'BTC');
+      const usdB = ms.find((m) => m.moneda === 'USD');
+      const otras = ms.filter((m) => m !== btc && m !== usdB);
+      if (btc) partes.push({n: 'Bitcoin', v: Number(btc.valor) * k, c: '#ffb547', d: usd(btc.valor) + ' US$' + (btc.resultado != null ? ' · ' + (btc.resultado < 0 ? '−' : '+') + usd(Math.abs(btc.resultado)) + ' US$ vs. lo que pusiste' : '')});
+      const vOtras = otras.reduce((a, m) => a + Number(m.valor || 0), 0);
+      if (vOtras) partes.push({n: 'Otras cripto', v: vOtras * k, c: '#ff4fd8', d: otras.map((m) => m.moneda).join(', ') + ' · ' + usd(vOtras) + ' US$'});
+      if (usdB) partes.push({n: 'US$ en Binance', v: Number(usdB.valor) * k, c: '#2de2c4', d: usd(usdB.valor) + ' US$ sin invertir'});
+      if (!ms.length) partes.push({n: 'Cripto', v: pt.cripto, c: '#ffb547', d: usd(datos.cripto.valor) + ' US$'});
     }
-    bt.append(g4);
-    if (pt.inversiones && pt.total) bt.append(el('p', 'pa-nota', Math.round(100 * pt.inversiones / pt.total) + '% de lo que tenés está invertido. Los dólares van a 6.297 o al cambio del día de la tarjeta de cripto.'.replace(' Los dólares van a 6.297 o al cambio del día de la tarjeta de cripto.', ' Dólares al cambio de ' + gs(cambio()) + '.')));
+    const anim = [];
+    partes.forEach((x) => {
+      const f = el('div', 'pt-inv');
+      const cab = el('div', 'pt-inv-cab');
+      const pct = pt.inversiones ? Math.round(100 * x.v / pt.inversiones) : 0;
+      cab.append(el('span', null, x.n), el('b', null, gs(x.v) + ' · ' + pct + '%'));
+      const bar = el('div', 'pt-bar'); const b = el('b'); b.style.background = x.c; bar.append(b); anim.push([b, pct]);
+      f.append(cab, bar, el('small', null, x.d));
+      bt.append(f);
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
+    if (datos.cripto && datos.cripto.resultado != null) {
+      const r = Number(datos.cripto.resultado);
+      bt.append(el('p', 'pa-nota', 'Cripto en total: pusiste ' + usd(datos.cripto.costo) + ' US$ y hoy vale ' + usd(datos.cripto.valor) + ' US$ (' + (r < 0 ? '−' : '+') + usd(Math.abs(r)) + ' US$, ' + String(datos.cripto.pct).replace('.', ',') + '%). Al ' + fechaTxt(datos.cripto.fecha) + '.'));
+    }
+    if (pt.inversiones && pt.total) bt.append(el('p', 'pa-nota', Math.round(100 * pt.inversiones / pt.total) + '% de lo que tenés está invertido. Dólares al cambio de ' + gs(cambio()) + '.'));
     p.cuerpo.append(bt);
 
     const b2 = el('section', 'pa-bloque');
@@ -252,19 +278,19 @@
     }
     p.cuerpo.append(b2);
 
-    if (c.pend.length) {
+    const aPagar = c.pend.filter((m) => m.estado !== 'pensando').concat(c.prox);
+    const enDuda = c.pend.filter((m) => m.estado === 'pensando');
+    if (aPagar.length || enDuda.length) {
       const b3 = el('section', 'pa-bloque');
-      b3.append(el('span', 'pa-lbl', 'FALTA PAGAR'));
-      c.pend.forEach((m) => b3.append(movFila(m)));
+      const top = el('div', 'pa-top');
+      top.append(el('span', 'pa-lbl', 'FALTA PAGAR'), el('b', 'pt-total', '−' + gs(c.falta)));
+      b3.append(top);
+      aPagar.forEach((m) => b3.append(movFila(m)));
+      if (enDuda.length) {
+        b3.append(el('span', 'pa-lbl', 'EN DUDA · ' + gs(c.pensando)));
+        enDuda.forEach((m) => b3.append(movFila(m)));
+      }
       p.cuerpo.append(b3);
-    }
-
-    if (c.prox.length) {
-      const b5 = el('section', 'pa-bloque');
-      b5.append(el('span', 'pa-lbl', 'A PRINCIPIOS DEL MES QUE VIENE'));
-      c.prox.forEach((m) => b5.append(movFila(m)));
-      if (c.libre !== null) b5.append(el('p', 'pa-nota', 'Si lo pagás con lo de este mes, te quedan libres ' + gs(c.libre - c.kProx) + ' Gs, más el sueldo del 30.'));
-      p.cuerpo.append(b5);
     }
 
     const b4 = el('section', 'pa-bloque');
