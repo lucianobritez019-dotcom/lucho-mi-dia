@@ -1,0 +1,203 @@
+// Mi día: Plata (solo en modo privado: mantener apretado "MI DÍA" arriba a la izquierda).
+// Movimientos del mes en mi_dia_plata (los carga Claude del extracto de Itaú y de lo que Lucho cuenta)
+// y el último saldo conocido en mi_dia_plata_saldo. Se lee con mi_dia_plata_de.
+(function () {
+  const sb = window.supabase.createClient('https://xdwfnfsxnuvwwoxzwqne.supabase.co',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhkd2ZuZnN4bnV2d3dveHp3cW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDQwMTUsImV4cCI6MjA3NDEyMDAxNX0.fBhtfAEEhd5FbfmE4aziLH-1zoHDmVPJWWZ5Lr-d4Mk',
+    {auth: {persistSession: true, autoRefreshToken: false, detectSessionInUrl: false}});
+  const ZONA = 'America/Asuncion';
+  const hoyPY = () => new Intl.DateTimeFormat('en-CA', {timeZone: ZONA}).format(new Date());
+  const fechaPY = (t) => new Intl.DateTimeFormat('en-CA', {timeZone: ZONA}).format(new Date(t));
+  const visible = () => { try { return sessionStorage.getItem('midia-privado-visible') === '1'; } catch (e) { return false; } };
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const gs = (v) => Math.round(Number(v) || 0).toLocaleString('es-PY');
+  const fechaTxt = (f) => Number(String(f).slice(8, 10)) + '/' + Number(String(f).slice(5, 7));
+  const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+  // Lo que cobra todos los meses (fechas que dijo Lucho). Sin monto: se muestra como recordatorio.
+  const COBROS = [{dia: 24, que: 'Alquiler Santorini', cat: 'alquiler'}, {dia: 30, que: 'Sueldo', cat: 'sueldo'}];
+  const ESTADO = {pendiente: 'Por pagar', estimado: 'Estimado', pensando: 'Pensando'};
+
+  let datos = null;
+
+  const estilo = () => {
+    if (document.getElementById('pl-estilo')) return;
+    const s = document.createElement('style');
+    s.id = 'pl-estilo';
+    s.textContent =
+      '.pl-card{--pl:#b9d157;position:relative;display:flex;flex-direction:column;gap:8px;padding:14px 16px 14px 18px;border:1px solid rgba(185,209,87,.5);background:linear-gradient(160deg,rgba(185,209,87,.12),rgba(124,92,255,.05));color:var(--fg,#e9e6ff);cursor:pointer;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s}' +
+      '.pl-card:active{transform:scale(.985)}' +
+      '.pl-card::before{content:"";position:absolute;left:0;top:0;width:3px;height:100%;background:var(--pl);box-shadow:0 0 12px var(--pl)}' +
+      '.pl-cab{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono,monospace);font-size:11px;letter-spacing:.18em;color:var(--pl);font-weight:700}' +
+      '.pl-cab span:last-child{color:var(--mut,#8f8aa8);font-weight:400;letter-spacing:.08em}' +
+      '.pl-et{display:block;font-family:var(--mono,monospace);font-size:10px;letter-spacing:.16em;color:var(--mut,#8f8aa8)}' +
+      '.pl-num{font-family:var(--mono,monospace);font-size:26px;font-weight:700;color:var(--pl);text-shadow:0 0 14px var(--pl);line-height:1.1}' +
+      '.pl-num small{font-size:12px;color:var(--mut,#8f8aa8);text-shadow:none;font-weight:400;margin-left:4px}' +
+      '.pl-filas{display:flex;flex-direction:column;gap:3px;font-family:var(--mono,monospace);font-size:12px}' +
+      '.pl-filas div{display:flex;justify-content:space-between;gap:10px}.pl-filas span:first-child{color:var(--mut,#8f8aa8)}' +
+      '.pl-filas b.mas{color:#2de2c4}.pl-filas b.menos{color:#ffb547}' +
+      '.pl-pie{font-family:var(--mono,monospace);font-size:10px;color:var(--pl);opacity:.8;letter-spacing:.08em}' +
+      '.pl-mov{display:grid;grid-template-columns:42px 1fr auto;gap:8px;align-items:baseline;padding:8px 0;border-top:1px dashed var(--line2,rgba(255,255,255,.12));font-size:13px}' +
+      '.pl-mov>span:first-child{font-family:var(--mono,monospace);font-size:11px;color:var(--mut,#8f8aa8)}' +
+      '.pl-mov small{display:block;font-size:11px;color:var(--mut,#8f8aa8)}' +
+      '.pl-mov b{font-family:var(--mono,monospace);white-space:nowrap}.pl-mov b.ingreso{color:#2de2c4}.pl-mov b.gasto{color:var(--fg,#e9e6ff)}' +
+      '.pl-tag{display:inline-block;margin-left:6px;font-family:var(--mono,monospace);font-size:9.5px;padding:1px 6px;border:1px solid rgba(255,181,71,.5);color:#ffb547;border-radius:3px;vertical-align:1px}' +
+      '.pl-cat{display:grid;grid-template-columns:92px 1fr 96px;gap:8px;align-items:center;font-family:var(--mono,monospace);font-size:11.5px}' +
+      '.pl-cat span:first-child{color:var(--mut,#8f8aa8);text-transform:capitalize}.pl-cat span:last-child{text-align:right}' +
+      '.pl-chico .pa-dato b{font-size:17px}' +
+      '.pl-bar{height:7px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}.pl-bar b{display:block;height:100%;width:0;background:#b9d157;border-radius:4px;transition:width 1s cubic-bezier(.2,.9,.3,1)}';
+    document.head.append(s);
+  };
+
+  // Cálculos del mes
+  const calcular = () => {
+    const movs = Array.isArray(datos.movimientos) ? datos.movimientos : [];
+    const cuenta = movs.filter((m) => m.medio === 'cuenta');
+    const hechos = cuenta.filter((m) => m.estado === 'hecho');
+    const signo = (m) => (m.tipo === 'ingreso' ? 1 : -1) * Number(m.monto);
+    const s = datos.saldo;
+    let saldo = null, desde = null;
+    if (s) {
+      desde = fechaPY(s.al);
+      // lo que pasó por la cuenta después del día del saldo
+      saldo = Number(s.monto) + hechos.filter((m) => m.fecha > desde).reduce((a, m) => a + signo(m), 0);
+    }
+    const pend = cuenta.filter((m) => m.tipo === 'gasto' && m.estado !== 'hecho');
+    const falta = pend.filter((m) => m.estado !== 'pensando').reduce((a, m) => a + Number(m.monto), 0);
+    const pensando = pend.filter((m) => m.estado === 'pensando').reduce((a, m) => a + Number(m.monto), 0);
+    const entro = hechos.filter((m) => m.tipo === 'ingreso').reduce((a, m) => a + Number(m.monto), 0);
+    const salio = hechos.filter((m) => m.tipo === 'gasto').reduce((a, m) => a + Number(m.monto), 0);
+    const fuera = movs.filter((m) => m.medio !== 'cuenta' && m.tipo === 'gasto' && m.estado === 'hecho').reduce((a, m) => a + Number(m.monto), 0);
+    // cobros del mes que todavía no aparecen
+    const hoy = hoyPY();
+    const mes = String(datos.mes).slice(0, 7);
+    const porCobrar = COBROS.filter((c) => !movs.some((m) => m.tipo === 'ingreso' && m.categoria === c.cat && m.estado === 'hecho' && String(m.fecha).slice(0, 7) === mes))
+      .map((c) => ({...c, fecha: mes + '-' + String(c.dia).padStart(2, '0')})).filter((c) => c.fecha >= hoy.slice(0, 7) + '-01');
+    return {movs, saldo, desde, pend, falta, pensando, libre: saldo === null ? null : saldo - falta, entro, salio, fuera, porCobrar};
+  };
+
+  const pintar = () => {
+    const der = document.querySelector('#p-tablero .der');
+    const vieja = document.getElementById('pl-card');
+    if (!visible() || !der || !datos) { if (vieja) vieja.remove(); return; }
+    estilo();
+    const c = calcular();
+    const card = el('section', 'pl-card');
+    card.id = 'pl-card';
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    const mesN = Number(String(datos.mes).slice(5, 7)) - 1;
+    const cab = el('div', 'pl-cab');
+    cab.append(el('span', null, 'PLATA · ' + MESES[mesN]), el('span', null, '🔓 PRIVADO'));
+    card.append(cab);
+    const top = el('div');
+    top.append(el('span', 'pl-et', 'TE QUEDA LIBRE'));
+    const n = el('div', 'pl-num', c.libre === null ? '—' : gs(c.libre));
+    n.append(el('small', null, 'Gs'));
+    top.append(n);
+    card.append(top);
+    const filas = el('div', 'pl-filas');
+    const fila = (a, b, cls) => { const f = el('div'); f.append(el('span', null, a), el('b', cls || null, b)); filas.append(f); };
+    if (c.saldo !== null) fila('Saldo estimado hoy', gs(c.saldo));
+    if (c.falta) fila('Falta pagar', '−' + gs(c.falta), 'menos');
+    if (c.pensando) fila('Pensando (golf…)', gs(c.pensando));
+    c.porCobrar.forEach((x) => fila('Por cobrar ' + fechaTxt(x.fecha), x.que, 'mas'));
+    card.append(filas);
+    card.append(el('span', 'pl-pie', 'TOCÁ PARA VER LOS MOVIMIENTOS →'));
+    card.onclick = abrir;
+    card.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } };
+    if (vieja) vieja.replaceWith(card); else der.prepend(card);
+  };
+
+  const dato = (etq, valor, color, extra) => {
+    const d = el('div', 'pa-dato');
+    if (color) d.style.setProperty('--c', color);
+    const b = el('b', null, valor);
+    b.append(el('small', null, 'Gs'));
+    d.append(el('span', null, etq), b);
+    if (extra) d.append(el('i', null, extra));
+    return d;
+  };
+  const movFila = (m) => {
+    const f = el('div', 'pl-mov');
+    const tx = el('span', null, m.concepto);
+    if (m.estado !== 'hecho') tx.append(el('span', 'pl-tag', ESTADO[m.estado] || m.estado));
+    if (m.medio === 'otro' || m.medio === 'tarjeta') tx.append(el('span', 'pl-tag', m.medio === 'tarjeta' ? 'Tarjeta' : 'Fuera de la cuenta'));
+    if (m.nota) tx.append(el('small', null, m.nota));
+    f.append(el('span', null, fechaTxt(m.fecha)), tx, el('b', m.tipo, (m.tipo === 'ingreso' ? '+' : '−') + gs(m.monto)));
+    return f;
+  };
+
+  function abrir() {
+    if (!datos || !window.miDiaPantalla) return;
+    const c = calcular();
+    const mesN = Number(String(datos.mes).slice(5, 7)) - 1;
+    const p = window.miDiaPantalla({titulo: 'PLATA', sub: MESES[mesN] + ' · caja de ahorro Itaú', color: '#b9d157'});
+
+    const b1 = el('section', 'pa-bloque');
+    b1.append(el('span', 'pa-lbl', 'TE QUEDA LIBRE'));
+    const g = el('div', 'pa-grande', c.libre === null ? '—' : gs(c.libre));
+    g.append(el('small', null, 'Gs'));
+    b1.append(g);
+    const notas = [];
+    if (c.saldo !== null) notas.push('Saldo estimado hoy ' + gs(c.saldo) + ' (partiendo de lo que tenías el ' + fechaTxt(c.desde) + ' más lo que entró y salió después)');
+    if (c.falta) notas.push('menos ' + gs(c.falta) + ' que falta pagar');
+    b1.append(el('p', 'pa-nota', notas.join(', ') + '.'));
+    if (c.pensando) b1.append(el('p', 'pa-nota', 'Si hacés lo que estás pensando (' + c.pend.filter((m) => m.estado === 'pensando').map((m) => m.concepto).join(', ') + '), son ' + gs(c.pensando) + ' menos.'));
+    if (c.porCobrar.length) b1.append(el('p', 'pa-nota', 'Todavía por cobrar: ' + c.porCobrar.map((x) => x.que + ' (' + fechaTxt(x.fecha) + ')').join(', ') + '.'));
+    p.cuerpo.append(b1);
+
+    const b2 = el('section', 'pa-bloque');
+    b2.append(el('span', 'pa-lbl', 'EL MES EN LA CUENTA'));
+    const gr = el('div', 'pa-grilla pl-chico');
+    gr.append(dato('ENTRÓ', gs(c.entro), '#2de2c4'), dato('SALIÓ', gs(c.salio), '#ffb547'), dato('NETO', (c.entro - c.salio < 0 ? '−' : '+') + gs(Math.abs(c.entro - c.salio)), c.entro >= c.salio ? '#2de2c4' : '#ffb547'));
+    if (c.fuera) gr.append(dato('FUERA DE LA CUENTA', gs(c.fuera), '#9d8bff', 'no sale en el extracto'));
+    b2.append(gr);
+    // por categoría (gastos hechos, sin el pago de la tarjeta, que es del mes anterior)
+    const cats = {};
+    c.movs.filter((m) => m.tipo === 'gasto' && m.estado === 'hecho' && m.categoria !== 'tarjeta').forEach((m) => { const k = m.categoria || 'otros'; cats[k] = (cats[k] || 0) + Number(m.monto); });
+    const lista = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+    if (lista.length) {
+      b2.append(el('span', 'pa-lbl', 'EN QUÉ SE FUE'));
+      const max = lista[0][1];
+      const anim = [];
+      lista.forEach(([k, v]) => {
+        const f = el('div', 'pl-cat');
+        const bar = el('div', 'pl-bar'); const b = el('b'); bar.append(b); anim.push([b, 100 * v / max]);
+        f.append(el('span', null, k), bar, el('span', null, gs(v)));
+        b2.append(f);
+      });
+      requestAnimationFrame(() => requestAnimationFrame(() => anim.forEach(([b, w]) => { b.style.width = w + '%'; })));
+      const tarjeta = c.movs.filter((m) => m.categoria === 'tarjeta' && m.estado === 'hecho').reduce((a, m) => a + Number(m.monto), 0);
+      if (tarjeta) b2.append(el('p', 'pa-nota', 'Aparte: ' + gs(tarjeta) + ' de pago de la tarjeta (consumos del mes anterior). Los consumos de la tarjeta de este mes todavía no están cargados.'));
+    }
+    p.cuerpo.append(b2);
+
+    if (c.pend.length) {
+      const b3 = el('section', 'pa-bloque');
+      b3.append(el('span', 'pa-lbl', 'FALTA PAGAR'));
+      c.pend.forEach((m) => b3.append(movFila(m)));
+      p.cuerpo.append(b3);
+    }
+
+    const b4 = el('section', 'pa-bloque');
+    b4.append(el('span', 'pa-lbl', 'MOVIMIENTOS'));
+    c.movs.filter((m) => m.estado === 'hecho').slice().reverse().forEach((m) => b4.append(movFila(m)));
+    b4.append(el('p', 'pa-nota', 'Para sumar algo, contale a Claude ("pagué 300 mil de kickboxing") o pasale el extracto.'));
+    p.cuerpo.append(b4);
+  }
+
+  const cargar = async () => {
+    if (!visible()) { datos = null; pintar(); return; }
+    const {data, error} = await sb.rpc('mi_dia_plata_de', {p_mes: window.miDiaFecha || hoyPY()});
+    if (error || !data) return;
+    datos = data;
+    pintar();
+  };
+
+  document.addEventListener('mi-dia-fecha', () => cargar());
+  sb.auth.onAuthStateChange((ev, s) => { if (s) setTimeout(cargar, 600); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+  document.addEventListener('click', (ev) => { if (ev.target && (ev.target.id === 'recargar' || ev.target.id === 'tag-privado')) setTimeout(cargar, 300); });
+  setInterval(() => { if (!document.hidden) cargar(); }, 5 * 60 * 1000);
+  sb.auth.getSession().then(({data}) => { if (data && data.session) cargar(); });
+})();
