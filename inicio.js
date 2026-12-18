@@ -329,11 +329,33 @@
     const sw = document.getElementById('ver-bes');
     const on = !sw || sw.checked;
     const set = hechos();
-    const facs = ((hoy && hoy.facturas) || []).filter((f) => !set.has('fac:' + (f.factura || '') + ':' + (f.reparto || '')));
+    const n = (hoy && hoy.notas) || {};
+    const f = fecha();
+    const deDom = (sel) => { const e = document.querySelector('#p-tablero .der ' + sel); const m = e && e.textContent.match(/\d+/); return m ? Number(m[0]) : 0; };
+    const filas = [
+      ['Facturas para anular', ((hoy && hoy.facturas) || []).filter((x) => !set.has('fac:' + (x.factura || '') + ':' + (x.reparto || ''))).length],
+      ['Deudas con error', ((hoy && hoy.deudas_errores) || []).filter((x) => !set.has('deu:' + x.clave)).length],
+      ['Cambios de datos por aprobar', deDom('.sc-num')],
+      ['Facturas sin vendedor', deDom('.sv-num')],
+      ['Faltantes vs RH', deDom('.rh-num')],
+      ['Pendientes y recordatorios', [...(n.pendientes || []), ...(n.recordatorios || []).filter((r) => !r.dias && (!r.fecha || r.fecha <= f))].filter((x) => x.ambito === 'bes' && !x.cerrada).length],
+    ];
+    const total = filas.reduce((a, x) => a + x[1], 0);
     const c = card('bes', 'BES', on ? 'modo BES prendido' : 'modo BES apagado');
-    const g = el('div', 'in-grande', on ? String(facs.length) : '—');
-    c.append(g, el('span', 'in-et', facs.length === 1 ? 'FACTURA DE AYER PARA ANULAR' : 'FACTURAS DE AYER PARA ANULAR'));
-    const ver = el('button', 'in-link', 'Ver facturas →');
+    const g = el('div', 'in-grande', on ? (total ? String(total) : '✓') : '—');
+    g.append(el('small', null, on ? (total ? (total === 1 ? 'cosa por resolver' : 'cosas por resolver') : 'todo al día') : 'prendé BES para verlo'));
+    c.append(g);
+    if (on) {
+      const ul = el('div', 'in-lista');
+      filas.filter((x) => x[1]).forEach(([t, v]) => {
+        const fila = el('div', 'in-hab');
+        fila.append(el('span', 'n', t), el('b', null, String(v)));
+        fila.querySelector('b').style.cssText = 'font-family:var(--mono);color:var(--c);font-size:16px';
+        ul.append(fila);
+      });
+      c.append(ul);
+    }
+    const ver = el('button', 'in-link', 'Ver todo lo de BES →');
     ver.type = 'button';
     ver.onclick = () => ir('bes');
     c.append(ver);
@@ -400,5 +422,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
   document.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('#recargar') && ev.isTrusted) setTimeout(cargar, 400); });
   setInterval(() => { if (!document.hidden) cargar(); }, 5 * 60 * 1000);
+  // Las tarjetas de BES (cambios de datos, sin vendedor, faltantes RH) llegan solas a la columna derecha: repintar el número
+  let tBes = null;
+  new MutationObserver(() => { if (!hoy) return; clearTimeout(tBes); tBes = setTimeout(pintar, 300); })
+    .observe(document.querySelector('#p-tablero .der') || document.body, {childList: true});
   arrancar();
 })();

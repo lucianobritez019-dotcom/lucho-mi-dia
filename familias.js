@@ -31,7 +31,7 @@
   const leer = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   let familia = leer('mi-dia-familia', 'inicio');
-  if (!FAMILIAS.some(([k]) => k === familia) || familia === 'plata' || familia === 'bes') familia = 'inicio';
+  if (!FAMILIAS.some(([k]) => k === familia) || familia === 'plata') familia = 'inicio';
   let datos = null;
 
   const estilo = () => {
@@ -69,7 +69,10 @@
       'body.fam-cuerpo #fa-cuerpo{display:flex;grid-column:1/-1}' +
       'body.fam-plata .der>*:not(#pt-card){display:none}' +
       // Mente: sin las tarjetas de cuerpo y plata en la columna derecha
-      'body.fam-mente #sa-card,body.fam-mente #cm-card,body.fam-mente #pt-card{display:none}' +
+      'body.fam-mente #sa-card,body.fam-mente #cm-card,body.fam-mente #pt-card,body.fam-bes #sa-card,body.fam-bes #cm-card,body.fam-bes #pt-card,body.fam-bes #hab-panel,body.fam-bes .pl-card{display:none}' +
+      // Modo BES: las tarjetas de BES arriba de todo en la columna derecha, y el grupo BES de la lista en verde BES
+      'body.modo-bes .der .sc-card,body.modo-bes .der .sv-card,body.modo-bes .der .rh-card{order:-2}' +
+      '.grupo.g-bes{color:#b9d157;--acento:#b9d157;border-color:rgba(185,209,87,.5)}' +
       '@media (max-width:600px){.fa-chip .fa-v{font-size:12px;gap:8px}.fa-nav button{padding:0 12px;letter-spacing:.14em}}' +
       '@media (prefers-reduced-motion:reduce){.fa-anillo{transition:none}}';
     document.head.append(s);
@@ -181,12 +184,13 @@
       return;
     }
     // BES: prende el modo BES y va a Facturas
+    // BES: prende el modo BES y muestra solo lo de BES (todo, no solo facturas)
+    const amb = (a) => { const b = document.querySelector('#seg-amb [data-amb="' + a + '"]'); if (b && !b.classList.contains('on') && b.getAttribute('aria-pressed') !== 'true') b.click(); };
     if (k === 'bes') {
       const sw = document.getElementById('ver-bes');
       if (sw && !sw.checked) { sw.checked = true; sw.dispatchEvent(new Event('change')); }
-      setTimeout(() => clickVista('Facturas'), 30);
-      k = 'inicio';
-    }
+      if (desdeToque) setTimeout(() => { amb('bes'); clickVista('Para hacer hoy'); }, 30);
+    } else if (familia === 'bes' && desdeToque) amb('todo');
     familia = k;
     guardar('mi-dia-familia', k);
     FAMILIAS.forEach(([f]) => document.body.classList.toggle('fam-' + f, f === k));
