@@ -60,10 +60,17 @@
     marca.style.userSelect = 'none';
     marca.style.webkitUserSelect = 'none';
     marca.style.webkitTouchCallout = 'none';
-    let t = null;
-    const cortar = () => { if (t) { clearTimeout(t); t = null; } };
-    marca.addEventListener('pointerdown', () => { cortar(); t = setTimeout(() => { t = null; cambiar(!visible()); }, 700); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => marca.addEventListener(ev, cortar));
+    let t = null, listo = false;
+    const cortar = () => { if (t) { clearTimeout(t); t = null; } listo = false; };
+    marca.addEventListener('pointerdown', () => { cortar(); t = setTimeout(() => { t = null; listo = true; try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* nada */ } }, 700); });
+    // Se dispara al soltar (un toque real): así el iPhone deja pedir Face ID
+    marca.addEventListener('pointerup', async () => {
+      const ok = listo; cortar();
+      if (!ok) return;
+      if (!visible() && window.miDiaFaceId && !(await window.miDiaFaceId.pedir())) return;
+      cambiar(!visible());
+    });
+    ['pointerleave', 'pointercancel'].forEach((ev) => marca.addEventListener(ev, cortar));
     marca.addEventListener('contextmenu', (ev) => ev.preventDefault());
     pintar();
   };
