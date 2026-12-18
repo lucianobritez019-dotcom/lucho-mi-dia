@@ -398,8 +398,16 @@
     const abiertos = lista.filter((x) => !x.hecho).sort((a, b) => a.grupo - b.grupo || cmpMan(a, b) || (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || (a.orden < b.orden ? -1 : 1));
     const hechas = lista.filter((x) => x.hecho);
     const nodos = [];
+    // Modo BES con "Todo": lo de BES va primero, en su propio grupo
+    const besPrimero = verBes() && ambito === 'todo' && vista === 'hoy';
+    const deBes = besPrimero ? abiertos.filter((x) => x.ambito === 'bes') : [];
+    if (deBes.length) {
+      const cab = el('p', 'grupo g-bes');
+      cab.append(el('span', null, 'BES'), el('b', null, String(deBes.length)));
+      nodos.push(cab, ...deBes.map((x) => movible(x, 'gbes')));
+    }
     GRUPOS.forEach(([titulo, cls], i) => {
-      const grupo = abiertos.filter((x) => x.grupo === i);
+      const grupo = abiertos.filter((x) => x.grupo === i && !(besPrimero && x.ambito === 'bes'));
       if (!grupo.length) return;
       const cab = el('p', 'grupo ' + cls);
       cab.append(el('span', null, titulo), el('b', null, String(grupo.length)));
