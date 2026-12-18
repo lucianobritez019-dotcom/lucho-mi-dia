@@ -17,6 +17,8 @@
     try { if (navigator.vibrate) navigator.vibrate(v ? [20, 40, 20] : 15); } catch (e) { /* sin vibración */ }
     cargar();
   };
+  // Para Inicio y la familia Plata: mostrar Plata (después de pedir Face ID)
+  window.miDiaPlata = {mostrar: () => cambiar(true), visible: () => visible()};
   // Mantener apretado el reloj (~0,7 s) muestra u oculta Plata
   const montarGesto = () => {
     const reloj = document.querySelector('#p-tablero .anillo');
@@ -25,10 +27,17 @@
     reloj.style.userSelect = 'none';
     reloj.style.webkitUserSelect = 'none';
     reloj.style.webkitTouchCallout = 'none';
-    let t = null;
-    const cortar = () => { if (t) { clearTimeout(t); t = null; } };
-    reloj.addEventListener('pointerdown', () => { cortar(); t = setTimeout(() => { t = null; cambiar(!visible()); }, 700); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => reloj.addEventListener(ev, cortar));
+    let t = null, listo = false;
+    const cortar = () => { if (t) { clearTimeout(t); t = null; } listo = false; };
+    reloj.addEventListener('pointerdown', () => { cortar(); t = setTimeout(() => { t = null; listo = true; try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* nada */ } }, 700); });
+    // Se dispara al soltar (un toque real): así el iPhone deja pedir Face ID
+    reloj.addEventListener('pointerup', async () => {
+      const ok = listo; cortar();
+      if (!ok) return;
+      if (!visible() && window.miDiaFaceId && !(await window.miDiaFaceId.pedir())) return;
+      cambiar(!visible());
+    });
+    ['pointerleave', 'pointercancel'].forEach((ev) => reloj.addEventListener(ev, cortar));
     reloj.addEventListener('contextmenu', (ev) => ev.preventDefault());
   };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };

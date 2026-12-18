@@ -54,7 +54,7 @@
       '.in-pen .tx{flex:1;min-width:0}' +
       '.in-pen .tag2{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:#f7c948;align-self:center}' +
       '.in-ok{flex:none;width:26px;height:26px;border:1.5px solid var(--line2);background:none;color:var(--c);cursor:pointer;font:inherit;display:grid;place-items:center;border-radius:50%}' +
-      '.in-ok:hover{border-color:var(--c)}.in-ok.si{background:var(--c);color:#0b0912;border-color:var(--c)}' +
+      '.in-ok{color:transparent}.in-ok:hover{border-color:var(--c);color:var(--c);opacity:.6}.in-ok.si:hover{opacity:1}.in-ok.si{background:var(--c);color:#0b0912;border-color:var(--c)}' +
       '.in-link{margin-top:auto;align-self:flex-start;background:none;border:0;padding:6px 0;color:#2de2c4;font-family:var(--mono);font-size:12px;letter-spacing:.06em;cursor:pointer}' +
       '.in-link:hover{text-decoration:underline}' +
       '.in-cuerpo{display:flex;gap:24px;align-items:center;flex-wrap:wrap}' +
@@ -181,9 +181,9 @@
       const tx = el('span', 'tx', x.texto);
       li.append(tx);
       if (/plata|basa|btc|invert|d[oó]lar|pagar|cobrar/i.test(x.texto)) li.append(el('span', 'tag2', 'PLATA'));
-      const ok = el('button', 'in-ok', '✓');
+      const ok = el('button', 'in-ok', '');
       ok.type = 'button';
-      ok.setAttribute('aria-label', 'Hecho: ' + x.texto);
+      ok.setAttribute('aria-label', 'Marcar hecho: ' + x.texto);
       ok.onclick = () => cerrarNota(x);
       li.append(ok);
       ul.append(li);
@@ -261,7 +261,7 @@
       const fila = el('div', 'in-hab' + (si ? ' si' : ''));
       fila.append(el('span', 'n', String(h.nombre).replace(/[\p{Extended_Pictographic}\u{FE0F}]/gu, '').trim()));
       if (h.toca === 'opcional') fila.append(el('small', null, 'opcional'));
-      const ok = el('button', 'in-ok' + (si ? ' si' : ''), '✓');
+      const ok = el('button', 'in-ok' + (si ? ' si' : ''), si ? '✓' : '');
       ok.type = 'button';
       ok.setAttribute('aria-pressed', si);
       ok.setAttribute('aria-label', (si ? 'Desmarcar ' : 'Hecho: ') + h.nombre);
@@ -295,9 +295,16 @@
       w.querySelector('.in-grande').style.fontSize = '28px';
       c.append(w);
     } else {
-      const o = el('div', 'in-oculto');
-      o.append(el('span', null, 'Saldo oculto · mantené apretado para verlo'), el('span', null, '🔒'));
-      mantener(o, 700, () => { fijarSes('midia-plata-visible', true); vibrar([20, 40, 20]); cargarPlata(); });
+      const o = el('button', 'in-oculto');
+      o.type = 'button';
+      o.style.width = '100%'; o.style.font = 'inherit'; o.style.cursor = 'pointer'; o.style.background = 'none';
+      o.append(el('span', null, 'Saldo oculto · tocá para verlo con Face ID'), el('span', null, '🔒'));
+      o.onclick = async () => {
+        if (window.miDiaFaceId && !(await window.miDiaFaceId.pedir())) return;
+        if (window.miDiaPlata) window.miDiaPlata.mostrar(); else fijarSes('midia-plata-visible', true);
+        vibrar([20, 40, 20]);
+        cargarPlata();
+      };
       c.append(o);
     }
     const t = cripto && cripto.datos ? cripto.datos : null;

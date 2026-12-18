@@ -179,8 +179,13 @@
   const aplicar = (k, desdeToque) => {
     // Plata: si la parte privada está oculta, abre la pantalla de BTC y no cambia de familia
     if (k === 'plata' && !document.getElementById('pt-card')) {
-      const badge = document.querySelector('.cr-badge');
-      if (badge) badge.click();
+      if (!desdeToque || !window.miDiaPlata) { const badge = document.querySelector('.cr-badge'); if (badge) badge.click(); return; }
+      (async () => {
+        if (window.miDiaFaceId && !(await window.miDiaFaceId.pedir())) return;
+        window.miDiaPlata.mostrar();
+        let n = 0;
+        const esperar = setInterval(() => { if (document.getElementById('pt-card') || ++n > 40) { clearInterval(esperar); if (document.getElementById('pt-card')) aplicar('plata', false); } }, 150);
+      })();
       return;
     }
     // BES: prende el modo BES y va a Facturas
