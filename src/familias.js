@@ -68,8 +68,8 @@
       'body.fam-cuerpo .der>*:not(#fa-cuerpo):not(#sa-card):not(#cm-card):not(#hab-panel){display:none}' +
       'body.fam-cuerpo #fa-cuerpo{display:flex;grid-column:1/-1}' +
       'body.fam-plata .der>*:not(#pt-card){display:none}' +
-      // Hoy y Mente: sin las tarjetas de cuerpo y plata en la columna derecha
-      'body.fam-hoy #sa-card,body.fam-hoy #cm-card,body.fam-hoy #pt-card,body.fam-mente #sa-card,body.fam-mente #cm-card,body.fam-mente #pt-card{display:none}' +
+      // Mente: sin las tarjetas de cuerpo y plata en la columna derecha
+      'body.fam-mente #sa-card,body.fam-mente #cm-card,body.fam-mente #pt-card{display:none}' +
       '@media (max-width:600px){.fa-chip .fa-v{font-size:12px;gap:8px}.fa-nav button{padding:0 12px;letter-spacing:.14em}}' +
       '@media (prefers-reduced-motion:reduce){.fa-anillo{transition:none}}';
     document.head.append(s);
@@ -189,7 +189,8 @@
     }
     familia = k;
     guardar('mi-dia-familia', k);
-    FAMILIAS.forEach(([f]) => document.body.classList.toggle('fam-' + f, f === k && f !== 'inicio'));
+    FAMILIAS.forEach(([f]) => document.body.classList.toggle('fam-' + f, f === k));
+    if (k === 'inicio' && window.miDiaInicio) window.miDiaInicio.pintar();
     nav.querySelectorAll('button').forEach((b) => { const on = b.dataset.fam === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     if (desdeToque) {
       if (k === 'hoy') clickVista('Para hacer hoy');
@@ -198,6 +199,7 @@
       window.scrollTo({top: 0, behavior: 'smooth'});
     }
   };
+  window.miDiaFamilia = (k) => aplicar(k, true);
   const montarNav = () => {
     const hud = document.querySelector('#p-tablero .hud');
     if (!hud || nav.isConnected) return;
