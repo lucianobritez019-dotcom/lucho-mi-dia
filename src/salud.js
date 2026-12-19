@@ -15,6 +15,8 @@
   const hm = (m) => { m = Math.round(m); const h = Math.floor(m / 60); return h ? h + ' h ' + String(m % 60).padStart(2, '0') : (m % 60) + ' min'; };
   const horaPY = (f) => { try { return new Intl.DateTimeFormat('es-PY', {timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false}).format(new Date(f)); } catch (e) { return ''; } };
 
+  // "00:45 → 08:30" con las horas de dormirse y despertarse (si el Atajo las manda)
+  const horario = (d) => d && d.sueno_inicio && d.sueno_fin ? horaPY(d.sueno_inicio) + ' → ' + horaPY(d.sueno_fin) : '';
   const fechaTxt = (f) => Number(String(f).slice(8, 10)) + '/' + Number(String(f).slice(5, 7));
   const kg = (v) => Number(v).toLocaleString('es-PY', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   // Objetivo de peso que dijo Lucho (dic 2026): 79–80 kg
@@ -33,6 +35,7 @@
       '.sa-cab span:last-child{color:var(--mut,#8f8aa8);font-weight:400;letter-spacing:.08em}' +
       '.sa-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}' +
       '.sa-et{display:block;font-family:var(--mono,monospace);font-size:10px;letter-spacing:.16em;color:var(--mut,#8f8aa8)}' +
+      '.sa-hora{display:block;margin-top:3px;font-family:var(--mono,monospace);font-size:12px;letter-spacing:.06em;color:var(--fg,#e9e6ff);opacity:.85}' +
       '.sa-sueno{font-family:var(--mono,monospace);font-size:30px;font-weight:700;color:var(--sa);text-shadow:0 0 16px var(--sa);line-height:1.05}' +
       '.sa-semana{display:flex;align-items:flex-end;gap:4px;height:38px}' +
       '.sa-semana i{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;width:12px;height:100%;font-style:normal;font-family:var(--mono,monospace);font-size:9px;color:var(--mut,#8f8aa8)}' +
@@ -84,6 +87,7 @@
     const top = el('div', 'sa-top');
     const izq = el('div');
     izq.append(el('span', 'sa-et', 'SUEÑO'), el('div', 'sa-sueno', sueno ? hm(sueno) : '—'));
+    if (horario(d)) izq.append(el('span', 'sa-hora', '🌙 ' + horario(d) + ' ☀'));
     const semana = el('div', 'sa-semana');
     const sem = Array.isArray(datos.semana) ? datos.semana : [];
     const max = Math.max(60, ...sem.map((x) => num(x.sueno_min) || 0));
@@ -251,6 +255,7 @@
     const b1 = el('section', 'pa-bloque');
     b1.append(el('span', 'pa-lbl', 'SUEÑO ' + (esHoy ? 'DE ANOCHE' : 'DE ESA NOCHE')));
     b1.append(el('div', 'pa-grande', num(d.sueno_min) ? hm(num(d.sueno_min)) : '—'));
+    if (horario(d)) b1.append(el('span', 'sa-hora', '🌙 Te dormiste ' + horaPY(d.sueno_inicio) + ' · ☀ te despertaste ' + horaPY(d.sueno_fin)));
     const fb = barraFases(d, true);
     if (fb) b1.append(fb); else b1.append(el('p', 'pa-nota', 'Sin fases de sueño para este día.'));
     // Hoy: actividad y corazón
@@ -312,7 +317,7 @@
       const lista = el('div', 'sa-dias');
       dias.slice().reverse().filter((x) => num(x.sueno_min)).slice(0, 14).forEach((x) => {
         const fila = el('div', 'sa-dia');
-        fila.append(el('span', null, fechaTxt(x.fecha)), barraFases(x, false) || el('span'), el('span', null, hm(num(x.sueno_min))));
+        fila.append(el('span', null, fechaTxt(x.fecha)), barraFases(x, false) || el('span'), el('span', null, hm(num(x.sueno_min)) + (horario(x) ? ' · ' + horario(x) : '')));
         lista.append(fila);
       });
 
